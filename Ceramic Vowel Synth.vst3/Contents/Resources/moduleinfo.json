@@ -1,0 +1,48 @@
+{
+  "Name": "Ceramic Vowel Synth",
+  "Version": "0.5.0",
+  "Factory Info": {
+    "Vendor": "Arthur Kowskii",
+    "URL": "",
+    "E-Mail": "",
+    "Flags": {
+      "Unicode": true,
+      "Classes Discardable": false,
+      "Component Non Discardable": false,
+    },
+  },
+  "Classes": [
+    {
+      "CID": "ABCDEF019182FAEB416B6F774376776C",
+      "Category": "Audio Module Class",
+      "Name": "Ceramic Vowel Synth",
+      "Vendor": "Arthur Kowskii",
+      "Version": "0.5.0",
+      "SDKVersion": "VST 3.8.0",
+      "Sub Categories": [
+        "Instrument",
+        "Synth",
+      ],
+      "Class Flags": 2,
+      "Cardinality": 2147483647,
+      "Snapshots": [
+      ],
+    },
+    {
+      "CID": "ABCDEF011234ABCD416B6F774376776C",
+      "Category": "Component Controller Class",
+      "Name": "Ceramic Vowel Synth",
+      "Vendor": "Arthur Kowskii",
+      "Version": "0.5.0",
+      "SDKVersion": "VST 3.8.0",
+      "Sub Categories": [
+        "Instrument",
+        "Synth",
+      ],
+      "Class Flags": 2,
+      "Cardinality": 2147483647,
+      "Snapshots": [
+      ],
+    },
+  ],
+}
