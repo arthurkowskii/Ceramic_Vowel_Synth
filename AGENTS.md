@@ -1,0 +1,39 @@
+# Ceramic Vowel Synth
+
+Arthur et Alexia, céramiste, conçoivent ensemble une tête creuse qui chante quand on en joue. Le dépôt et les photos restent privés. Demander l’accord d’Arthur avant toute publication, tout commit ou tout push.
+
+## Les têtes d’Alexia
+
+| [Émail bleu](references/alexia-bleu.jpg) | [Tête rose](references/alexia-rose.jpg) | [Lapin](references/alexia-lapin.jpg) |
+|:---:|:---:|:---:|
+| ![Tête bleu nuit aux yeux décalés et aux dents minuscules](references/alexia-bleu.jpg) | ![Tête rose en cours de fabrication, bouche grande ouverte](references/alexia-rose.jpg) | ![Tête aux oreilles de lapin et aux lèvres roses](references/alexia-lapin.jpg) |
+
+Regarder ces trois photos avant de retoucher le visage ou d’imaginer une nouvelle voix. Les yeux semblent regarder dans deux directions, les dents sont toutes petites et la bouche occupe une place démesurée. C’est à la fois drôle et un peu inquiétant. L’illustration interactive doit garder cette asymétrie. Les photos montrent les sculptures qui inspirent l’instrument ; le prototype électronique définitif reste à construire.
+
+## Direction musicale
+
+À terme, on devrait pouvoir reconnaître la tête sur un disque, puis deviner en la voyant jouer pourquoi elle sonne ainsi. Imaginer un musicien qui tient une seule note, ferme la mâchoire en tournant un œil, puis libère la pression d’un coup avec l’autre. Ce geste doit suffire à construire une phrase. Le clavier donne le rythme, le visage donne l’articulation.
+
+Arthur préfère **BABBLE**. Partir de son oscillateur, de ses sous-harmoniques, du bruit et de ses quatre résonateurs. Il aime le côté synthétique et mobile de cette voix. La recherche de réalisme de LARYNX lui a peu plu. Garder LARYNX et CLAY disponibles pour comparer les moteurs et rouvrir les anciennes sessions.
+
+L’œil gauche pilote MOUTH (CC16), le droit FLESH (CC17, également CC1), la langue TONGUE (CC18). Ces noms restent stables pour l’automation. Dans BABBLE, l’œil gauche propose VOWELS, WORDS, CHEW et WARP ; le droit FLESH, CHOKE, MELT et FRACTURE. La langue propose ELASTIC et GRAIN. Pour évaluer un changement, comparer un mouvement lent, un coup rapide et un retour en sens inverse sur une note tenue, puis immobiliser le geste. Préserver la possibilité de retrouver un son à la main.
+
+VOWELS parcourt U → O → A → E → I en continu. En WORDS, chaque Note On avance d’une syllabe, y compris en legato ou sur la même note. Une note tenue prolonge sa voyelle. La position de base de MOUTH sélectionne l’une des 101 séries de cinq pseudo-mots de `phrases.h`. Le LFO déforme la voyelle sans changer de série. Ne jamais imposer le tempo des syllabes.
+
+## Son de référence
+
+[Bubblegum](presets/Bubblegum.ceramic) est le son choisi par Arthur pendant la session du 18 décembre 2026. BABBLE, CHEW + MELT + GRAIN, positions MIDI **99 / 75 / 10**. MOUTH oscille à 0,28 Hz avec 76 % de profondeur, FLESH à 0,09 Hz avec 16 %. Le LFO de TONGUE est coupé. Les points bleus indiquent les positions de base, les valeurs rouges suivent la modulation. Écouter au moins douze secondes pour couvrir le cycle lent.
+
+Le fichier `.ceramic` contient les paramètres sauvegardés par le processeur, y compris les modes et les LFO. Il ne contient ni audio ni phase instantanée. Bubblegum est embarqué via CMake. Enregistrer les variantes sous un autre nom. Le standalone et le VST3 partagent le dossier `%APPDATA%\Ceramic Vowel Synth\Presets` sous Windows.
+
+## Travail dans le dépôt
+
+`plugin.cpp` contient le processeur JUCE, le MIDI, les presets et l’éditeur commun. `voice.h` contient BABBLE, les gestes, les foleys et la langue. `larynx.h` porte aussi le curseur des mots. Préserver `larynx.bin` et son attribution dans [VOCALSET.txt](VOCALSET.txt). `clay.h` contient le modèle physique. `main.cpp` et `build.ps1` appartiennent à l’ancien standalone.
+
+Configurer avec `cmake -S . -B build`, puis compiler avec `cmake --build build --config Release --target Ceramic_VST3 Ceramic_Standalone --parallel 10`. Fermer le standalone avant de remplacer son exécutable. Vérifier le bundle de `build/Ceramic_artefacts/Release/VST3/` avec pluginval au niveau 5, puis vérifier les notes répétées, le rappel des presets et les anciennes sessions. Conserver les identifiants VST3 et les paramètres existants. Si le format d’état évolue, maintenir la lecture des anciens fichiers et tester Bubblegum. Distinguer les mesures de rendu d’une validation à l’oreille par Arthur.
+
+## Prochaine écoute et sculpture
+
+Essayer les prises de bouche décrites dans [FOLEY.md](FOLEY.md) avec BABBLE. Comparer à vélocité douce et forte, puis en legato. Chercher ce que le bruit réel des lèvres apporte à l’attaque en laissant la voyelle synthétique tenir la note.
+
+La cible est autonome, jouable avec un clavier MIDI externe, avec un haut-parleur en retrait dans la bouche, deux yeux rotatifs en céramique et une langue expressive. Pour l’instant le PC produit le son et l’AMEN sert de contrôleur MIDI. Son firmware vit dans un autre dépôt. Le choix du calculateur, du haut-parleur et des capteurs reste ouvert.

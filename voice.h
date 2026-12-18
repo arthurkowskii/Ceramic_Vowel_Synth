@@ -137,7 +137,27 @@ struct Speech {
     int family=-1,index=0;
     float age=0,spread=0,gate=0,burst=0,pull=0,inflection=0,position=0;
     float attackMouth=0;
+    char consonant=0;
+    void word(char onset,float vowel,float stress,float anchor) {
+        consonant=onset;
+        attackMouth=anchor;
+        family=-1;
+        spread*=.23f;
+        Onset type=Glide;
+        switch(onset) {
+            case 'M': case 'N': type=M; break;
+            case 'B': case 'P': type=B; break;
+            case 'G': case 'K': type=K; break;
+            case 'D': case 'T': type=T; break;
+            case 'L': type=L; break;
+            case 'R': type=R; break;
+            case 'S': case 'Z': case 'F': type=Aspirate; break;
+        }
+        float target=2+4*vowel;
+        syllable={type,target,target,180,stress};
+    }
     void trigger(float mouth,float dice,float variation) {
+        consonant=0;
         attackMouth=mouth;
         int selected=std::min(8,int(mouth*8+.5f));
         if(selected!=family) index=0;
@@ -166,6 +186,27 @@ struct Speech {
         float path=ramp(u,.28f,.92f);
         path=path*path*(3-2*path);
         constexpr float closed[]={0,1,3,5,6,2,1,4};
+        if(consonant) {
+            bool soft=consonant=='B'||consonant=='G'||consonant=='D';
+            float initial=consonant=='N'?5.4f:consonant=='F'?3.6f:
+                          s.onset==Aspirate?6.f:closed[s.onset];
+            if(stop) {
+                pop=age-(soft?10:17);
+                burst=ramp(pop,0,2)*(1-ramp(pop,2,soft?10:21))*(soft?.6f:1.f);
+                opening=ramp(pop,0,soft?15:23);
+            } else if(s.onset==Aspirate) {
+                opening=ramp(age,28,58);
+                burst=(consonant=='S'?.62f:consonant=='F'?.38f:.24f)*(1-opening);
+            } else opening=ramp(age,s.onset==M?18:0,s.onset==Glide?76:49);
+            position=mix(initial,s.end+spread,opening);
+            float closedGain=stop?(soft?.16f:0.f):s.onset==M?.65f:consonant=='Z'?.48f:.14f;
+            gate=s.stress*mix(closedGain,1,opening);
+            if(s.onset==R) gate*=1-.68f*std::abs(std::sin(age*.15f))*(1-opening);
+            inflection=.052f*s.stress*(1-ramp(age,12,100));
+            pull=(1-opening)*.78f+.52f*burst-.42f*path;
+            age=std::min(s.ms,age+dt*(1+.55f*tongue));
+            return;
+        }
         position=mix(closed[s.onset],mix(s.start,s.end,path)+spread,opening);
         float buzz=s.onset==R?mix(.67f+.33f*std::sin(age*.156f),1,ramp(age,30,85)):1.f;
         gate=s.stress*buzz*mix(stop?0.f:s.onset==M?.66f:.22f,1,opening);
@@ -192,12 +233,136 @@ struct Foley {
     }
 };
 
+struct Performance {
+    enum MouthMode { Vowels, Chew, Warp };
+    enum VoiceMode { Flesh, Choke, Melt, Fracture };
+    int mouthMode=Vowels,voiceMode=Flesh;
+    struct Motion {
+        float fast=0,slow=0;
+        float sample(float x,bool start) {
+            if(start) fast=slow=x;
+            fast+=.047f*(x-fast);
+            slow+=.007f*(x-slow);
+            float delta=fast-slow;
+            return std::copysign(ramp(std::abs(delta),.046f,.235f),delta);
+        }
+    } left,right,tip;
+    bool start=true,active=false;
+    float chew=0,warp=0,choke=0,melt=0,fracture=0;
+    float sweep=0,turn=0,flick=0,jaw=1,pressure=0,release=0,crush=0;
+    float seal=0,opening=0,closing=0,bend=0,slip=0,speed=0,split=0;
+    float chaos=.3721f,skip=0,held=0,grit=0,drip=0,delay=85,delayTarget=85,wave=0;
+    float lag[4]{};
+    std::array<float,4096> trail{};
+    int write=0,steps=0;
+
+    void tune(const float* target,float m,float f,bool playing) {
+        auto fade=[&](float& x,bool on) {
+            x=start?float(on):x+.032f*(float(on)-x);
+            if(x<.0001f) x=0;
+            if(x>.9999f) x=1;
+        };
+        fade(chew,mouthMode==Chew);
+        fade(warp,mouthMode==Warp);
+        fade(choke,voiceMode==Choke);
+        fade(melt,voiceMode==Melt);
+        fade(fracture,voiceMode==Fracture);
+        active=chew+warp+choke+melt+fracture>0;
+        sweep=left.sample(target[0],start || !playing);
+        turn=right.sample(target[1],start || !playing);
+        flick=tip.sample(target[2],start || !playing);
+        start=false;
+        if(!active) {
+            pressure=release=crush=seal=split=skip=slip=speed=drip=0;
+            steps=0;
+            return;
+        }
+        jaw=.5f-.5f*std::cos(3*pi*m);
+        float movement=sweep*std::sin(3*pi*m);
+        opening=chew*std::max(0.f,movement);
+        closing=chew*std::max(0.f,-movement);
+        float clamp=choke*ramp(f,.14f,1);
+        pressure+=((playing?clamp*clamp:0)-pressure)*(playing?.0036f:.025f);
+        release=std::max(release*.994f,pressure*std::max(0.f,-turn)*choke);
+        crush=std::max(crush*.985f,choke*std::max(0.f,turn));
+        seal=sat(clamp+.24f*crush+.18f*chew*(1-jaw)*clamp-.84f*release);
+        float drag=melt*f;
+        float force=drag*(.74f*sweep+.86f*turn+.52f*flick+chew*(.5f-jaw));
+        speed+=.00029f*(force-slip)-.014f*speed;
+        slip=std::clamp(slip+speed,-1.f,1.f);
+        wave+=.0034f;
+        if(wave>=2*pi) wave-=2*pi;
+        delayTarget=85+drag*(1030+674*slip+183*std::sin(wave)+84*chew*(1-jaw));
+        split=fracture*sat(f+.26f*turn+.23f*closing+.14f*std::abs(flick));
+        bend=.075f*opening-.067f*closing+.14f*release-.11f*crush
+             -.22f*drag*slip+.09f*warp*sweep+.052f*split*turn;
+    }
+    float shape(float m,float mouth) const {
+        float bite=1.6f+2.7f*jaw+1.6f*m+.38f*(opening-closing)-.68f*melt*slip;
+        return std::clamp(mouth+chew*(bite-mouth)+warp*(1.15f*std::sin(2*pi*m)+.53f*sweep),0.f,8.f);
+    }
+    void band(int j,float m,float f,float& hz,float& width,float& gain) {
+        if(!active) { lag[j]=hz; return; }
+        float pinch=chew*(1-jaw);
+        float liquid=melt*f;
+        float angle=pi*(m*(1.5f+.31f*j)+.55f*j);
+        float shift=warp*(1.12f*std::sin(angle)+.35f*sweep*(j%2?1:-1));
+        shift+=pinch*(j==0?-.75f:.23f)+seal*(j==0?-.91f:.39f)
+               +liquid*(.35f*std::sin(angle+slip*2)-.43f-.41f*slip)
+               +split*(j%2?.46f:-.36f)+release*.32f;
+        hz=std::clamp(hz*std::exp2(shift),100.f,9300.f);
+        if(!lag[j]) lag[j]=hz;
+        lag[j]+=(hz-lag[j])/(1+liquid*liquid*(95+183*j));
+        hz=mix(hz,lag[j],liquid);
+        width*=std::max(.32f,1-.56f*warp+.65f*pinch+.62f*seal-.48f*split+.42f*liquid);
+        gain*=std::max(.12f,1+warp*(.34f*std::cos(angle)+.18f)
+                         -(j?.48f:.13f)*pinch-(j?.53f:.12f)*seal+.34f*split);
+    }
+    void cycle() {
+        chaos=3.96f*chaos*(1-chaos);
+        skip=split*ramp(chaos,.3f,.84f);
+    }
+    float excite(float source,float low,float rough,float sub,float f) const {
+        float lock=seal*(.64f+.36f*rough);
+        source=mix(source,.72f*low+.36f*source*(1+sub),lock);
+        source*=(1-.83f*seal*seal)*(1-.54f*chew*(1-jaw));
+        source=mix(source,.65f*low+.66f*source*(1+.62f*sub),split);
+        source*=1-.87f*skip;
+        return source*(1+.42f*release+.24f*opening-.21f*melt*f);
+    }
+    float process(float x,float air,float f) {
+        float bite=chew*(1-jaw);
+        float snap=closing*(1+.9f*split)+crush+split*std::abs(turn);
+        x+=air*(.21f*release+.14f*opening+.11f*snap);
+        x=mix(x,.55f*std::tanh(x*(2+5*bite+6*seal)),sat(.8f*bite+.67f*seal));
+        x*=(1-.78f*seal*seal)*(1-.42f*bite);
+        if(split>0) {
+            if(--steps<=0) {
+                steps=1+int(split*split*(3+11*skip+5*bite));
+                held=std::sin((2.3f+7*split+2*snap)*x);
+            }
+            grit+=.45f*(held-grit);
+            x=mix(x,.49f*grit,split*.8f);
+        }
+        float wet=melt*f;
+        delay+=.006f*(delayTarget-delay);
+        float pos=write+4096-delay;
+        int i=int(pos);
+        float echo=mix(trail[i&4095],trail[(i+1)&4095],pos-i);
+        drip+=(echo-drip)*(.4f-.25f*wet);
+        trail[write]=std::tanh(x+drip*wet*(.66f+.18f*bite));
+        write=(write+1)&4095;
+        return mix(x,drip+.32f*x,wet*.85f);
+    }
+};
+
 struct Voice {
+    Performance gesture;
     Foley foley;
     Tongue tongue;
     Granular granular;
     Speech speech;
-    bool grains=false;
+    bool grains=false,vowelsOnly=false;
     float blend=0,gate=0,pop=0,inflection=0;
     Resonator filters[4];
     int notes[128]{}, velocity[128]{}, count=0, tick=0;
@@ -229,8 +394,10 @@ struct Voice {
             notes[count++]=n;
             velocity[n]=v;
             pitch();
-            float dice=random();
-            speech.trigger(target[0],dice,random());
+            if(!vowelsOnly) {
+                float dice=random();
+                speech.trigger(target[0],dice,random());
+            }
             m=target[0];
             tick=0;
             if(!before || (count==before && notes[count-1]==n)) {
@@ -249,13 +416,23 @@ struct Voice {
         m+=.028f*(target[0]-m);
         f+=.034f*(target[1]-f);
         t+=.048f*(target[2]-t);
-        growl=ramp(f,.40f,.56f)*(1-.96f*ramp(f,.69f,.86f));
-        cry=ramp(f,.64f,.87f);
-        strain=ramp(f,.85f,1);
-        metal=ramp(f,.84f,.99f);
-        if(count) speech.step(grains?0:t);
-        float travel=m-speech.attackMouth;
-        float mouth=mix(speech.position,8*m,sat(7*std::abs(travel)));
+        gesture.tune(target,m,f,count>0);
+        float flesh=f*(1-gesture.choke-gesture.melt-gesture.fracture);
+        growl=ramp(flesh,.40f,.56f)*(1-.96f*ramp(flesh,.69f,.86f));
+        cry=ramp(flesh,.64f,.87f);
+        strain=ramp(flesh,.85f,1);
+        metal=ramp(flesh,.84f,.99f);
+        float travel=0,mouth=2+4*m;
+        if(vowelsOnly || (count && speech.syllable.ms==0)) {
+            speech={};
+            speech.gate=1;
+        } else {
+            if(count) speech.step(grains?0:t);
+            travel=m-speech.attackMouth;
+            mouth=speech.consonant?std::clamp(speech.position+4*travel,0.f,8.f):
+                  mix(speech.position,8*m,sat(7*std::abs(travel)));
+        }
+        if(gesture.active) mouth=gesture.shape(m,mouth);
         trill=ramp(mouth,7,8);
         float pos=std::clamp(mouth-.45f*cry*accent+.26f*growl*std::sin(roughPhase),0.f,8.f);
         int i=std::min(7,int(pos));
@@ -264,6 +441,11 @@ struct Voice {
         breath=lerp(a.air,b.air)+.045f*strain;
         rasp=lerp(a.rasp,b.rasp);
         body=lerp(a.body,b.body);
+        if(gesture.active) {
+            body*=1-.68f*gesture.warp-.56f*gesture.seal;
+            rasp+=.38f*gesture.closing+.48f*gesture.split;
+            breath*=1-.8f*gesture.seal;
+        }
         constexpr float open[]={990,1580,2780,3480};
         constexpr float screamGain[]={1,.88f,.68f,.32f};
         for(int j=0;j<4;j++) {
@@ -273,15 +455,17 @@ struct Voice {
             freq*=1+.19f*std::tanh(6*travel);
             float width=(85+45*j+.18f*hz)*lerp(a.width,b.width)*(1+.48f*cry);
             float gain=mix(lerp(a.gain[j],b.gain[j]),screamGain[j],opening);
+            gesture.band(j,m,f,freq,width,gain);
             filters[j].tune(freq,width,gain*std::sqrt(freq/550));
         }
         tick=16;
     }
-    float run() {
+    float run() { return run(foley.run()); }
+    float run(float clip) {
         if(!tick) tune();
         --tick;
         float air=random();
-        hz+=(goal-hz)*.0019f;
+        hz+=(goal-hz)*(.0019f/(1+19*gesture.melt*f*f));
         flutter+=.00069f;
         if(flutter>2*pi) flutter-=2*pi;
         roughPhase+=2*pi/rate*(31+21*m+29*cry+6*std::sin(flutter));
@@ -293,10 +477,13 @@ struct Voice {
         inflection+=.004f*(speech.inflection-inflection);
         float dt=hz/rate*(1+inflection+jitter+(.0035f+.026f*cry)*std::sin(flutter)+.06f*accent
                           +.042f*growl*rough+.084f*trill*lip);
+        if(gesture.active) dt=std::clamp(dt*(1+gesture.bend+.28f*gesture.skip*sub
+                               +.044f*gesture.melt*f*std::sin(flutter)),.00001f,.45f);
         phase+=dt;
         if(phase>=1) {
             phase-=1;
             sub=-sub;
+            if(gesture.active) gesture.cycle();
             jitter=random()*(.001f+.004f*rasp+.026f*growl+.055f*strain);
             shimmer=1+random()*(.017f+.21f*growl+.23f*strain);
         }
@@ -322,6 +509,7 @@ struct Voice {
         windLow+=.07f*(wind-windLow);
         float torn=std::tanh(2.6f*(.58f*wail+.45f*throat+.25f*low+1.85f*(wind-windLow)));
         float voiced=mix(source,torn*(.77f+.32f*rough+.21f*sub),metal);
+        if(gesture.active) voiced=gesture.excite(voiced,low,rough,sub,f);
         gate+=.011f*(speech.gate-gate);
         pop+=.052f*((count?speech.burst:0.f)-pop);
         float input=gate*(voiced+air*(breath+.28f*accent+.14f*growl*std::abs(throat)))
@@ -332,12 +520,17 @@ struct Voice {
         s*=1+trill*(.55f*lip-.32f);
         s=mix(s,.83f*std::tanh(2.1f*s),.62f*growl+.65f*cry);
         s*=1-.39f*growl-.13f*cry;
+        if(gesture.active) s=gesture.process(count || env>.001f?s:0,wind-windLow,f);
+        else {
+            gesture.trail[gesture.write]=0;
+            gesture.write=(gesture.write+1)&4095;
+        }
         env+=((count?(.34f+.66f*vel):0)-env)*(count?.004f:.00048f);
         accent*=.9986f;
         fall*=.99973f;
-        s=env*s+foley.run();
+        s=env*s+clip;
         dc+=.002f*(s-dc);
-        float elastic=tongue.run(s-dc,t,hz,count?speech.pull:0);
+        float elastic=tongue.run(s-dc,t,hz,count?speech.pull+(gesture.active?.76f*gesture.flick:0):0);
         float grain=granular.run(s-dc,t,air,count || env>.005f);
         blend+=.003f*((grains?1.f:0.f)-blend);
         return .62f*std::tanh(1.42f*mix(elastic,grain,blend));

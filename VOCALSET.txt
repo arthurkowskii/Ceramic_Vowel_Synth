@@ -1,0 +1,13 @@
+Ceramic Vowel Synth – Larynx
+
+VocalSet: A Singing Voice Dataset (2018), Julia Wilkins, Prem Seetharaman,
+Alison Wahl and Bryan Pardo. https://doi.org/10.5281/zenodo.1442513
+Creative Commons Attribution 4.0 International
+https://creativecommons.org/licenses/by/4.0/
+
+Source WAVs: m8 and f8, long straight, u/o/a/e/i, via
+https://github.com/mblackman/vocalset-vowel-voicebanks/tree/c48ab544e94e9788fec11be52b365026bb4a017c/source/vocalset
+
+Changes: excerpts, band limiting, phase alignment, pitch tracking, cycle
+resampling and level normalization. Larynx resynthesizes these cycles with
+variable pitch, vowel, source blend and vocal effects.

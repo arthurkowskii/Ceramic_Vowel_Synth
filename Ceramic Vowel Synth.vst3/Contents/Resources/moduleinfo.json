@@ -1,6 +1,6 @@
 {
   "Name": "Ceramic Vowel Synth",
-  "Version": "0.5.0",
+  "Version": "0.8.0",
   "Factory Info": {
     "Vendor": "Arthur Kowskii",
     "URL": "",
@@ -17,7 +17,7 @@
       "Category": "Audio Module Class",
       "Name": "Ceramic Vowel Synth",
       "Vendor": "Arthur Kowskii",
-      "Version": "0.5.0",
+      "Version": "0.8.0",
       "SDKVersion": "VST 3.8.0",
       "Sub Categories": [
         "Instrument",
@@ -33,7 +33,7 @@
       "Category": "Component Controller Class",
       "Name": "Ceramic Vowel Synth",
       "Vendor": "Arthur Kowskii",
-      "Version": "0.5.0",
+      "Version": "0.8.0",
       "SDKVersion": "VST 3.8.0",
       "Sub Categories": [
         "Instrument",
