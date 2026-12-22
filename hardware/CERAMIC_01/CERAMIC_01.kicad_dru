@@ -1,0 +1,17 @@
+(version 1)
+(rule "Net class Default"
+  (condition "A.NetClass == 'Default'")
+  (constraint track_width
+    (min 0.3000mm)
+    (opt 0.3000mm)
+    (max 0.3000mm))
+  (constraint clearance
+    (min 0.2000mm))
+  (constraint via_diameter
+    (min 0.7000mm)
+    (opt 0.7000mm)
+    (max 0.7000mm))
+  (constraint via_drill
+    (min 0.3500mm)
+    (opt 0.3500mm)
+    (max 0.3500mm)))

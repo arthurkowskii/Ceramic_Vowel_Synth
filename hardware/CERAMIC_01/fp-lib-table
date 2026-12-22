@@ -1,0 +1,4 @@
+(fp_lib_table
+	(version 7)
+	(lib (name "ceramic")(type "KiCad")(uri "${KIPRJMOD}/ceramic.pretty")(options "")(descr "Ceramic project footprints"))
+)
