@@ -2,6 +2,12 @@
 
 Arthur et Alexia, céramiste, conçoivent ensemble une tête creuse qui chante quand on en joue. Le dépôt et les photos restent privés. Demander l’accord d’Arthur avant toute publication, tout commit ou tout push.
 
+## Reprise du projet
+
+Lire [TODO.md](TODO.md) à chaque reprise. Après chaque avancée, y consigner les vérifications effectuées, les questions ouvertes et les prochaines étapes. Mettre aussi à jour `AGENTS.md` dès qu’Arthur précise une contrainte durable ou qu’une décision de conception change. Ces informations doivent rester accessibles aux autres agents sans dépendre de l’historique de conversation.
+
+**`references/Tete-300mm.blend` représente une tête de test.** Au 22 décembre 2026, Alexia façonne encore la sculpture destinée à l’instrument. Elle n’a pas été cuite. Toujours préciser sur quelle tête une mesure ou un essai a été réalisé. Les marges calculées dans Blender valent uniquement pour le modèle de test. Attendre les mesures après cuisson et un essai physique d’insertion et de retrait avec les câbles avant de valider l’intégration ou de figer les supports.
+
 ## Les têtes d’Alexia
 
 | [Émail bleu](references/alexia-bleu.jpg) | [Tête rose](references/alexia-rose.jpg) | [Lapin](references/alexia-lapin.jpg) |
@@ -36,4 +42,12 @@ Configurer avec `cmake -S . -B build`, puis compiler avec `cmake --build build -
 
 Essayer les prises de bouche décrites dans [FOLEY.md](FOLEY.md) avec BABBLE. Comparer à vélocité douce et forte, puis en legato. Chercher ce que le bruit réel des lèvres apporte à l’attaque en laissant la voyelle synthétique tenir la note.
 
-La cible est autonome, jouable avec un clavier MIDI externe, avec un haut-parleur en retrait dans la bouche, deux yeux rotatifs en céramique et une langue expressive. Pour l’instant le PC produit le son et l’AMEN sert de contrôleur MIDI. Son firmware vit dans un autre dépôt. Le choix du calculateur, du haut-parleur et des capteurs reste ouvert.
+La cible est autonome, jouable avec un clavier MIDI externe, avec un haut-parleur en retrait dans la bouche, deux yeux rotatifs en céramique et une langue expressive. Pour l’instant le PC produit le son et l’AMEN sert de contrôleur MIDI. Son firmware vit dans un autre dépôt.
+
+## Prototype électronique
+
+La [carte CERAMIC_01 rév. B](hardware/CERAMIC_01/CERAMIC_01.kicad_pro) prévoit un Teensy 4.1, un Audio Adapter SGTL5000, deux encodeurs et un FDC1004 pour les trois électrodes de la langue. Le portage de BABBLE reste à faire. Les contrôles électriques KiCad ne suffisent pas à autoriser la fabrication.
+
+Prévoir le même signal mono sur les deux sorties ligne du SGTL5000. La gauche rejoint le jack extérieur J6 via J11. La droite alimente l’entrée d’un ampli indépendant avec sa propre alimentation, qui pilote le haut-parleur. Utiliser la masse ligne. Le Visaton FR 10 de 8 Ω (réf. 2021) reste un candidat à essayer.
+
+L’USB-B de la carte sert uniquement à l’alimentation 5 V. La programmation et le MIDI USB passent par le port natif du Teensy. Avant de connecter le PC avec l’alimentation externe, ouvrir le pont VIN–VUSB sur le Teensy et vérifier l’isolation au multimètre.
