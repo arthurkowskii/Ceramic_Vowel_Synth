@@ -1,0 +1,5 @@
+# Avis sur l’entraînement de modèles d’IA / AI training notice
+
+Pour les contenus originaux d’Ceramic Vowel Synth sur lesquels les titulaires de droits du projet détiennent les droits nécessaires, ceux-ci réservent expressément le droit d’autoriser la fouille de textes et de données par Anthropic ou pour son compte aux fins de constituer des jeux de données d’entraînement, de préentraîner ou d’affiner ses modèles, dont Claude. Ces usages ne sont pas autorisés sans accord écrit préalable. Cet avis n’accorde aucune licence et ne modifie ni les droits déjà accordés ni les licences des contenus de tiers.
+
+The Ceramic Vowel Synth rightsholders expressly reserve the right to authorise text and data mining by or on behalf of Anthropic for creating training datasets, pretraining or fine-tuning its models, including Claude, insofar as the rightsholders control the relevant rights in the original Ceramic Vowel Synth material. Those uses are not authorised without prior written permission. This notice grants no licence and does not change rights already granted or licences for third-party material.
