@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="760" viewBox="0 0 1120 760" font-family="Segoe UI, sans-serif" fill="#203849">
+  <defs>
+    <linearGradient id="rose" x2="0.2" y2="1">
+      <stop stop-color="#df8491"/><stop offset=".45" stop-color="#ffd6d7"/><stop offset="1" stop-color="#d16a82"/>
+    </linearGradient>
+    <linearGradient id="cu" x2="1" y2=".3">
+      <stop stop-color="#b35c34"/><stop offset=".4" stop-color="#ffbf85"/><stop offset=".8" stop-color="#d67540"/><stop offset="1" stop-color="#f8ac75"/>
+    </linearGradient>
+    <path id="foil" d="M624 0V127H148C12 127 12 0 148 0Z"/>
+  </defs>
+  <rect width="1120" height="760" fill="#faf8f3"/>
+  <text x="44" y="58" font-size="32" font-weight="700">Langue tactile · vue éclatée</text>
+  <text x="44" y="93" font-size="18">Montage par le dessous après cuisson · espace entre les couches exagéré</text>
+  <path d="M155 255V680 M624 137V585 M624 221V666" stroke="#9eaaa9" stroke-dasharray="5 6" fill="none"/>
+  <g transform="translate(0 233) skewY(-10) scale(1 .65)">
+    <use href="#foil" fill="#f3d9bb" stroke="#ae6656" stroke-width="2"/>
+    <path d="M624 -20V104H148C12 104 12 -23 148 -23Q245 -60 396 -26Q520 -44 624 -20Z" fill="url(#rose)" stroke="#b65c70" stroke-width="2"/>
+    <path d="M140 47Q309 16 586 43Q310 35 140 47" fill="#bc566c"/>
+    <path d="M105 17Q139 -3 204 0" fill="none" stroke="#fff" opacity=".8" stroke-linecap="round" stroke-width="9"/>
+  </g>
+  <g transform="translate(0 365) skewY(-10) scale(1 .65)" stroke="#9e512e" stroke-width="2" fill="url(#cu)">
+    <path d="M215 0L295 64L215 127H148C12 127 12 0 148 0Z"/>
+    <path d="M233 0H411L491 64L411 127H233L313 64Z"/>
+    <path d="M429 0H624V127H429L509 64Z"/>
+    <g fill="#482419" font-size="35" font-weight="700" stroke="none">
+      <text x="150" y="76">C</text><text x="374" y="76">B</text><text x="550" y="76">A</text>
+    </g>
+  </g>
+  <g stroke-width="2">
+    <use href="#foil" transform="translate(0 462) skewY(-10) scale(1 .65)" fill="#f7cf69" fill-opacity=".72" stroke="#c28c2d"/>
+    <use href="#foil" transform="translate(0 562) skewY(-10) scale(1 .65)" fill="url(#cu)" stroke="#9e512e"/>
+    <use href="#foil" transform="translate(0 661) skewY(-10) scale(1 .65)" fill="#f7cf69" fill-opacity=".55" stroke="#c28c2d"/>
+  </g>
+  <path d="M603 146H700 M603 286H700 M603 381H700 M603 482H700 M603 581H700" stroke="#203849" stroke-width="2"/>
+  <g x="720" font-size="22" font-weight="700">
+    <text x="720" y="153">Grès émaillé · côté doigt</text>
+    <text x="720" y="293">Trois électrodes en cuivre</text>
+    <text x="720" y="388">Film isolant continu</text>
+    <text x="720" y="489">Blindage actif → SHLD1</text>
+    <text x="720" y="588">Film de protection</text>
+  </g>
+  <g font-size="18">
+    <text x="720" y="182">Paroi de 5 mm envisagée.</text>
+    <text x="720" y="207">Cuivre collé sur la face intérieure.</text>
+    <text x="720" y="321">C : pointe · B : milieu · A : racine</text>
+    <text x="720" y="416">Couvrir aussi les soudures et les bords.</text>
+    <text x="720" y="517">Une seule feuille, isolée des capteurs.</text>
+    <text x="720" y="616">Côté ouverture sous la langue.</text>
+    <text x="720" y="701" font-weight="600">Les quatre fils sortent à droite,</text>
+    <text x="720" y="726" font-weight="600">par la racine, vers le FDC1004.</text>
+  </g>
+</svg>

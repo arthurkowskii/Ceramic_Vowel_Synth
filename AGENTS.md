@@ -20,7 +20,7 @@ Regarder ces trois photos avant de retoucher le visage ou d’imaginer une nouve
 
 À terme, on devrait pouvoir reconnaître la tête sur un disque, puis deviner en la voyant jouer pourquoi elle sonne ainsi. Imaginer un musicien qui tient une seule note, ferme la mâchoire en tournant un œil, puis libère la pression d’un coup avec l’autre. Ce geste doit suffire à construire une phrase. Le clavier donne le rythme, le visage donne l’articulation.
 
-Arthur préfère **BABBLE**. Partir de son oscillateur, de ses sous-harmoniques, du bruit et de ses quatre résonateurs. Il aime le côté synthétique et mobile de cette voix. La recherche de réalisme de LARYNX lui a peu plu. Garder LARYNX et CLAY disponibles pour comparer les moteurs et rouvrir les anciennes sessions.
+Arthur préfère **BABBLE**. Partir de son oscillateur, de ses sous-harmoniques, du bruit et de ses quatre résonateurs. Il aime le côté synthétique et mobile de cette voix. La recherche de réalisme de LARYNX lui a peu plu. Garder LARYNX et CLAY disponibles pour comparer les moteurs et rouvrir les anciennes sessions. Arthur a écarté la direction GLOSSA (0.9–0.10) : le standalone simple doit rester uniquement BABBLE, sans onglets ni autre moteur.
 
 L’œil gauche pilote MOUTH (CC16), le droit FLESH (CC17, également CC1), la langue TONGUE (CC18). Ces noms restent stables pour l’automation. Dans BABBLE, l’œil gauche propose VOWELS, WORDS, CHEW et WARP ; le droit FLESH, CHOKE, MELT et FRACTURE. La langue propose ELASTIC et GRAIN. Pour évaluer un changement, comparer un mouvement lent, un coup rapide et un retour en sens inverse sur une note tenue, puis immobiliser le geste. Préserver la possibilité de retrouver un son à la main.
 
@@ -34,20 +34,30 @@ Le fichier `.ceramic` contient les paramètres sauvegardés par le processeur, y
 
 ## Travail dans le dépôt
 
-`plugin.cpp` contient le processeur JUCE, le MIDI, les presets et l’éditeur commun. `voice.h` contient BABBLE, les gestes, les foleys et la langue. `larynx.h` porte aussi le curseur des mots. Préserver `larynx.bin` et son attribution dans [VOCALSET.txt](VOCALSET.txt). `clay.h` contient le modèle physique. `main.cpp` et `build.ps1` appartiennent à l’ancien standalone.
+`plugin.cpp` contient le processeur JUCE, le MIDI, les presets et l’éditeur commun. `voice.h` contient BABBLE, les gestes, les foleys et la langue. `larynx.h` porte aussi le curseur des mots. Préserver `larynx.bin` et son attribution dans [VOCALSET.txt](VOCALSET.txt). `clay.h` contient le modèle physique. `main.cpp` et `build.ps1` construisent le standalone simple BABBLE (`Ceramic_Vowel_Synth_Babble.exe`), calqué sur le dessin de l’exe 01 : trois boutons MOUTH/FLESH/TONGUE, clic sur le nom pour changer de mode, Espace pour ELASTIC/GRAIN et seize touches `QZSEDFTGYHUJKOLP`.
 
 Configurer avec `cmake -S . -B build`, puis compiler avec `cmake --build build --config Release --target Ceramic_VST3 Ceramic_Standalone --parallel 10`. Fermer le standalone avant de remplacer son exécutable. Vérifier le bundle de `build/Ceramic_artefacts/Release/VST3/` avec pluginval au niveau 5, puis vérifier les notes répétées, le rappel des presets et les anciennes sessions. Conserver les identifiants VST3 et les paramètres existants. Si le format d’état évolue, maintenir la lecture des anciens fichiers et tester Bubblegum. Distinguer les mesures de rendu d’une validation à l’oreille par Arthur.
+
+Compiler le standalone simple avec `powershell -ExecutionPolicy Bypass -File build.ps1`. Il charge les WAV de `foley/` et n’utilise que `voice.h` (BABBLE).
 
 ## Prochaine écoute et sculpture
 
 Essayer les prises de bouche décrites dans [FOLEY.md](FOLEY.md) avec BABBLE. Comparer à vélocité douce et forte, puis en legato. Chercher ce que le bruit réel des lèvres apporte à l’attaque en laissant la voyelle synthétique tenir la note.
 
-La cible est autonome, jouable avec un clavier MIDI externe, avec un haut-parleur en retrait dans la bouche, deux yeux rotatifs en céramique et une langue expressive. Pour l’instant le PC produit le son et l’AMEN sert de contrôleur MIDI. Son firmware vit dans un autre dépôt.
+La cible est autonome, jouable avec un clavier MIDI externe, avec un haut-parleur intérieur, deux yeux rotatifs en céramique et une langue expressive. Pour l’instant le PC produit le son et l’AMEN sert de contrôleur MIDI. Son firmware vit dans un autre dépôt.
+
+## Intention de refactor du moteur (25 décembre 2026)
+
+Arthur n'est pas satisfait du résultat sonore et performatif obtenu jusqu'ici : absence de rythmes, deux yeux sans jeu musical convaincant pour un set techno en libre accès comme en live, et manque de synthèse de mots jouables en mélodie. Il souhaite **repartir de zéro et refactorer le moteur** après la session du 25 décembre 2026.
+
+Le point de départ est `proto/engine.h` et `proto/main.cpp` (`Ceramic_Proto.exe` via `build_proto.ps1`) : horloge interne ou MIDI Clock, boucle de 16 pas écrite par le mouvement des yeux, trois mappings des yeux, pad vocal cinq voyelles IPA, phrase de 16 syllabes consonnes + voyelles avançant à chaque Note On, consonnes synthétisées et foley, drone pour la galerie. Les références musicales ouvertes sont la vidéo d'Andrew Huang « Vowel synthesis blew my mind » (Vowel Blender d'UB DSP, motion recorder synchronisé, modulation de voyelles) et Chimera (score gestuel, une syllabe par note).
+
+Rien n'est encore validé à l'oreille par Arthur. Les moteurs BABBLE, LARYNX et CLAY, les identifiants VST3, les paramètres et la lecture des presets `.ceramic` restent intacts et fonctionnels jusqu'à une décision après écoute. La phrase « Le clavier donne le rythme, le visage donne l'articulation » et la répartition MOUTH à gauche / FLESH à droite sont explicitement remises en question.
 
 ## Prototype électronique
 
 La [carte CERAMIC_01 rév. B](hardware/CERAMIC_01/CERAMIC_01.kicad_pro) prévoit un Teensy 4.1, un Audio Adapter SGTL5000, deux encodeurs et un FDC1004 pour les trois électrodes de la langue. Le portage de BABBLE reste à faire. Les contrôles électriques KiCad ne suffisent pas à autoriser la fabrication.
 
-Prévoir le même signal mono sur les deux sorties ligne du SGTL5000. La gauche rejoint le jack extérieur J6 via J11. La droite alimente l’entrée d’un ampli indépendant avec sa propre alimentation, qui pilote le haut-parleur. Utiliser la masse ligne. Le Visaton FR 10 de 8 Ω (réf. 2021) reste un candidat à essayer.
+Arthur penche pour le Visaton FR 8 de 8 Ω (réf. 2008, 240 g). Le FR 10 de 8 Ω (réf. 2021, 380 g) reste une alternative. Conserver deux positions possibles : derrière la bouche ou caché au sommet de la cavité. Envisager avec Alexia des appuis façonnés dans la céramique ou un support collé sur lequel visser le haut-parleur démontable. Aucun montage n’est validé. Prévoir un câblage et un ampli classe D séparé permettant les deux essais. Arthur et Alexia choisiront après cuisson et écoute. Garder le bloc secteur de l’ampli à l’extérieur et le réglage de volume accessible. Prévoir le même signal mono sur les deux sorties ligne du SGTL5000. La gauche rejoint le jack extérieur J6 via J11 pour l’enregistrement. La droite et la masse ligne rejoignent directement l’entrée de l’ampli.
 
 L’USB-B de la carte sert uniquement à l’alimentation 5 V. La programmation et le MIDI USB passent par le port natif du Teensy. Avant de connecter le PC avec l’alimentation externe, ouvrir le pont VIN–VUSB sur le Teensy et vérifier l’isolation au multimètre.

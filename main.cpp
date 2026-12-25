@@ -1,6 +1,7 @@
-#define NOMINMAX
+﻿#define NOMINMAX
 #include <windows.h>
 #include <mmsystem.h>
+#include <algorithm>
 #include <atomic>
 #include <filesystem>
 #include <string>
@@ -15,13 +16,16 @@ ma_device device;
 HMIDIIN port;
 std::wstring portName=L"Choisir une entree MIDI";
 std::atomic<int> controls[3]={64,51,0};
+// MOUTH: 0 VOWELS, 1 WORDS, 2 CHEW, 3 WARP | FLESH: 0 FLESH, 1 CHOKE, 2 MELT, 3 FRACTURE
+std::atomic<int> mouthMode{1},voiceMode{0};
 std::atomic<int> playing{-1},meter{0};
 std::atomic<bool> grains{false};
 std::atomic<unsigned> head{0},tail{0};
 std::atomic<bool> panic{false};
 unsigned messages[512];
-int clips=0, rejected=0;
+int clips=0,rejected=0,hoverLabel=-1;
 const wchar_t *names[]={L"MOUTH",L"FLESH",L"TONGUE"};
+const int centres[]={127,333,539};
 const wchar_t *keys=L"QZSEDFTGYHUJKOLP";
 
 void enqueue(unsigned msg) {
@@ -45,28 +49,48 @@ void receive(unsigned msg) {
     } else if(type==128 || type==144 || type==224) enqueue(msg);
 }
 
+void resetSynth() {
+    synth.count=0;
+    synth.bend=0;
+    synth.gate=synth.pop=synth.env=synth.accent=synth.fall=synth.dc=0;
+    synth.gesture={};
+    synth.speech={};
+    synth.speech.family=-1;
+    synth.granular.ring.fill(0);
+    synth.granular.tail=0;
+    synth.granular.captured=0;
+    synth.tongue={};
+    for(auto &filter:synth.filters) filter={};
+    for(auto &player:synth.foley.players) player={};
+    synth.tick=0;
+}
+
 void audio(ma_device*,void *buffer,const void*,ma_uint32 frames) {
     auto out=static_cast<float*>(buffer);
-    synth.grains=grains.load();
-    for(int i=0;i<3;i++) synth.target[i]=controls[i].load()/127.f;
     unsigned end=head.load(), pos=tail.load();
     if(panic.exchange(false)) {
-        synth.count=0;
-        synth.bend=0;
+        resetSynth();
         pos=end;
     }
+    int mm=mouthMode.load(), vm=std::clamp(voiceMode.load(),0,3);
+    bool words=mm==1;
+    synth.vowelsOnly=!words;
+    synth.gesture.mouthMode=mm==2?Performance::Chew:mm==3?Performance::Warp:Performance::Vowels;
+    synth.gesture.voiceMode=static_cast<Performance::VoiceMode>(vm);
+    synth.grains=grains.load();
+    for(int i=0;i<3;i++) synth.target[i]=controls[i].load()/127.f;
     while(pos!=end) {
         unsigned msg=messages[pos++%512];
-        int n=(msg>>8)&127,v=(msg>>16)&127;
-        if((msg&240)==224) {
+        int type=msg&240, n=(msg>>8)&127, v=(msg>>16)&127;
+        if(type==224) {
             synth.bend=(n+128*v-8192)/4096.f;
             synth.pitch();
-        } else synth.note(n,(msg&240)==144?v:0);
+        } else synth.note(n,type==144?v:0);
     }
     tail=pos;
     playing=synth.count?synth.notes[synth.count-1]:-1;
     float peak=0;
-    for(unsigned i=0;i<frames;i++) {
+    for(ma_uint32 i=0;i<frames;i++) {
         float s=synth.run();
         out[2*i]=out[2*i+1]=s;
         peak=std::max(peak,std::abs(s));
@@ -149,6 +173,13 @@ void choose(HWND w,bool automatic) {
     DestroyMenu(menu);
 }
 
+int labelHit(int x,int y) {
+    if(y<102 || y>133) return -1;
+    for(int i=0;i<3;i++)
+        if(x>=centres[i]-92 && x<=centres[i]+92) return i;
+    return -1;
+}
+
 constexpr int W=666,H=398;
 constexpr COLORREF ink=RGB(32,27,34),paper=RGB(247,237,221),pink=RGB(255,131,152);
 void paint(HWND w) {
@@ -172,27 +203,36 @@ void paint(HWND w) {
         DeleteObject(font);
     };
     rect(0,0,W,H,ink);
-    text(24,16,L"CERAMIC   /   BABBLE  0.5",25,paper);
+    text(24,16,L"CERAMIC   /   VOCAL SYNTH",25,paper);
     text(502,22,L"FOLEY  "+std::to_wstring(clips)+(rejected?L"  !"+std::to_wstring(rejected):L""),15,pink);
     rect(24,57,618,32,RGB(61,50,59));
     text(34,63,L"MIDI  >  "+portName,17,paper);
     const wchar_t* words[]={L"MOM",L"BOULA",L"KATIKU",L"WARIM",L"MAKIBO",L"LIBULET",L"RAHAK",L"TIKRAB",L"RANDOM"};
+    const wchar_t* vowels[]={L"U",L"U-O",L"O",L"O-A",L"A",L"A-E",L"E",L"E-I",L"I"};
+    const wchar_t* voices[]={L"FLESH",L"CHOKE",L"MELT",L"FRACTURE"};
+    int v[3]={controls[0],controls[1],controls[2]};
+    int mm=mouthMode.load(), vm=std::clamp(voiceMode.load(),0,3);
+    bool grain=grains.load();
+    int slot=std::min(8,(v[0]*8+63)/127);
+    std::wstring lines[3];
+    if(mm==0) lines[0]=std::wstring(L"VOWELS  ")+vowels[slot]+L"  "+std::to_wstring(v[0]);
+    else if(mm==1) lines[0]=std::wstring(L"WORDS  ")+words[slot]+L"  "+std::to_wstring(v[0]);
+    else lines[0]=std::wstring(mm==2?L"CHEW  ":L"WARP  ")+std::to_wstring(v[0]);
+    lines[1]=std::wstring(voices[vm])+L"  "+std::to_wstring(v[1]);
+    lines[2]=std::wstring(grain?L"GRAIN  ":L"ELASTIC  ")+std::to_wstring(v[2]);
     for(int i=0;i<3;i++) {
-        int x=127+206*i, v=controls[i];
+        int x=centres[i], val=v[i];
         text(x,109,names[i],20,pink,true);
+        if(hoverLabel==i) rect(x-42,133,84,2,pink);
         SelectObject(dc,GetStockObject(NULL_PEN));
         SelectObject(dc,GetStockObject(DC_BRUSH));
         SetDCBrushColor(dc,paper);
         Ellipse(dc,x-48,142,x+48,238);
-        float angle=(v/127.f-.5f)*4.75f;
+        float angle=(val/127.f-.5f)*4.75f;
         int a=x+int(30*std::sin(angle)),b=190-int(30*std::cos(angle));
         SetDCBrushColor(dc,ink);
         Ellipse(dc,a-12,b-12,a+12,b+12);
-        std::wstring mode=i==0?words[(v*8+63)/127]:
-            i==1?(v<59?L"VOICE":v<95?L"GROWL":v<116?L"SCREAM":L"METAL"):
-            grains?(v==0?L"DRY":v<60?L"STRETCH":v<100?L"SMEAR":L"FREEZE"):
-            (v==0?L"DRY":v<60?L"PLUCK":v<100?L"RUBBER":L"SPLIT");
-        text(x,251,mode+L"  "+std::to_wstring(v),17,paper,true);
+        text(x,251,lines[i],17,paper,true);
     }
     rect(24,287,618,3,RGB(70,60,67));
     rect(24,287,std::clamp(meter.load(),0,100)*6,3,pink);
@@ -201,8 +241,7 @@ void paint(HWND w) {
         rect(x,309,33,34,playing==48+i?pink:paper);
         text(x+16,315,std::wstring(1,keys[i]),18,ink,true);
     }
-    text(24,361,grains?L"Espace : GRANULAIRE  /  Clic droit : reset  /  Echap : stop":
-                        L"Espace : ELASTIQUE   /  Clic droit : reset  /  Echap : stop",15,pink);
+    text(24,361,L"Glisser : regler / Nom : mode / Espace : grain / Droit : reset / Echap : stop",12,pink);
     BitBlt(screen,0,0,W,H,dc,0,0,SRCCOPY);
     SelectObject(dc,old);
     DeleteObject(image);
@@ -217,30 +256,51 @@ LRESULT CALLBACK proc(HWND w,UINT msg,WPARAM wp,LPARAM lp) {
     case WM_APP: receive(unsigned(wp)); return 0;
     case WM_TIMER: InvalidateRect(w,nullptr,FALSE); return 0;
     case WM_PAINT: paint(w); return 0;
-    case WM_LBUTTONDOWN: case WM_RBUTTONDOWN:
-        if(y>=57 && y<=90) choose(w,false);
-        else if(y>=104 && y<277 && x>=24 && x<642) {
-            int i=(x-24)/206;
-            if(msg==WM_RBUTTONDOWN) controls[i]=i==0?64:i==1?51:0;
-            else { drag=i; origin=y; value=controls[i]; SetCapture(w); }
-        } else if(y>=309 && y<343 && x>=24 && x<642) {
-            mouse=48+(x-24)/39;
-            enqueue(144|(mouse<<8)|(99<<16));
-            SetCapture(w);
-        }
-        return 0;
     case WM_MOUSEMOVE:
         if(drag>=0) controls[drag]=std::clamp(value+origin-y,0,127);
+        else {
+            int hover=labelHit(x,y);
+            if(hover!=hoverLabel) { hoverLabel=hover; InvalidateRect(w,nullptr,FALSE); }
+            if(hover>=0) {
+                TRACKMOUSEEVENT leave{sizeof(leave),TME_LEAVE,w,0};
+                TrackMouseEvent(&leave);
+            }
+        }
+        SetCursor(LoadCursor(nullptr,drag>=0?IDC_SIZENS:hoverLabel>=0?IDC_HAND:IDC_ARROW));
+        return 0;
+    case WM_MOUSELEAVE:
+        if(hoverLabel>=0) { hoverLabel=-1; InvalidateRect(w,nullptr,FALSE); }
+        return 0;
+    case WM_LBUTTONDOWN: case WM_RBUTTONDOWN:
+        if(y>=57 && y<=90) choose(w,false);
+        else {
+            int label=labelHit(x,y);
+            if(msg==WM_LBUTTONDOWN && label>=0) {
+                if(label==0) mouthMode=(mouthMode.load()+1)%4;
+                else if(label==1) voiceMode=(voiceMode.load()+1)%4;
+                else grains=!grains.load();
+                InvalidateRect(w,nullptr,FALSE);
+            } else if(y>=104 && y<277 && x>=24 && x<642) {
+                int i=(x-24)/206;
+                if(msg==WM_RBUTTONDOWN) controls[i]=i==0?64:i==1?51:0;
+                else { drag=i; origin=y; value=controls[i]; SetCapture(w); SetCursor(LoadCursor(nullptr,IDC_SIZENS)); }
+            } else if(y>=309 && y<343 && x>=24 && x<642) {
+                mouse=48+(x-24)/39;
+                enqueue(144|(mouse<<8)|(99<<16));
+                SetCapture(w);
+            }
+        }
         return 0;
     case WM_LBUTTONUP: case WM_RBUTTONUP: ReleaseCapture(); return 0;
     case WM_CAPTURECHANGED:
         if(mouse>=0) enqueue(128|(mouse<<8));
         mouse=drag=-1;
+        if(hoverLabel>=0) { hoverLabel=-1; InvalidateRect(w,nullptr,FALSE); }
         return 0;
     case WM_KEYDOWN: case WM_KEYUP: {
         if(wp==VK_ESCAPE) { panic=true; return 0; }
         if(msg==WM_KEYDOWN && (lp&(1<<30))) return 0;
-        if(wp==VK_SPACE && msg==WM_KEYDOWN) { grains=!grains.load(); return 0; }
+        if(wp==VK_SPACE && msg==WM_KEYDOWN) { grains=!grains.load(); InvalidateRect(w,nullptr,FALSE); return 0; }
         auto k=wcschr(keys,wchar_t(wp));
         if(k && *k) enqueue((msg==WM_KEYDOWN?144:128)|((48+int(k-keys))<<8)|(98<<16));
         return 0;
@@ -272,7 +332,7 @@ int WINAPI WinMain(HINSTANCE instance,HINSTANCE,LPSTR,int) {
     DWORD style=WS_CAPTION|WS_SYSMENU|WS_MINIMIZEBOX;
     RECT r{0,0,W,H};
     AdjustWindowRect(&r,style,FALSE);
-    HWND w=CreateWindowW(cls.lpszClassName,L"Ceramic Vowel Synth 0.5",style,CW_USEDEFAULT,CW_USEDEFAULT,
+    HWND w=CreateWindowW(cls.lpszClassName,L"Ceramic Vowel Synth",style,CW_USEDEFAULT,CW_USEDEFAULT,
         r.right-r.left,r.bottom-r.top,nullptr,nullptr,instance,nullptr);
     if(!w) return 2;
     choose(w,true);

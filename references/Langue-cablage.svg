@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 600" width="1120" height="600" font-family="Segoe UI, sans-serif" fill="#222e39">
+  <rect width="1120" height="600" fill="#faf8f3"/>
+  <text x="44" y="58" font-size="32" font-weight="700">Langue tactile · câblage du module FDC1004</text>
+  <text x="44" y="94" font-size="18">Trois mesures indépendantes · blindage commun · vue fonctionnelle sans ordre physique des broches</text>
+  <g stroke-width="4" fill="none">
+    <path d="M259 182H444 M259 246H444 M259 310H444" stroke="#ba5829"/>
+    <path d="M259 440H444" stroke="#057e77"/>
+    <path d="M680 182H876" stroke="#c53844"/>
+    <path d="M680 246H876" stroke="#263746"/>
+    <path d="M680 310H876 M680 374H876" stroke="#3569b0"/>
+  </g>
+  <g fill="#f3c29e" stroke="#ba5829" stroke-width="2">
+    <path d="M45 158H238L260 182L238 206H45L67 182Z"/>
+    <path d="M45 222H238L260 246L238 270H45L67 246Z"/>
+    <path d="M45 286H238L260 310L238 334H45L67 310Z"/>
+  </g>
+  <rect x="45" y="355" width="215" height="39" rx="6" fill="#f8df91"/>
+  <rect x="45" y="415" width="215" height="50" rx="8" fill="#c2e6dd" stroke="#057e77" stroke-width="2"/>
+  <rect x="444" y="130" width="236" height="348" rx="16" fill="#203849"/>
+  <rect x="876" y="130" width="200" height="348" rx="16" fill="#203849"/>
+  <g font-size="19" font-weight="600" text-anchor="middle">
+    <text x="152" y="189">A · Racine</text>
+    <text x="152" y="253">B · Milieu</text>
+    <text x="152" y="317">C · Pointe</text>
+    <text x="152" y="381">Film isolant</text>
+    <text x="152" y="447">Blindage cuivre</text>
+    <text x="777" y="344" fill="#3569b0">I²C</text>
+  </g>
+  <g font-size="19" fill="white">
+    <text x="466" y="189">CIN1</text>
+    <text x="466" y="253">CIN2</text>
+    <text x="466" y="317">CIN3</text>
+    <text x="466" y="381" fill="#b3c5cd">CIN4 libre</text>
+    <text x="466" y="447" fill="#9ce7d7">SHLD1</text>
+    <g text-anchor="end">
+      <text x="658" y="189">VDD</text>
+      <text x="658" y="253">GND</text>
+      <text x="658" y="317">SDA</text>
+      <text x="658" y="381">SCL</text>
+    </g>
+    <text x="900" y="189">3,3 V</text>
+    <text x="900" y="253">GND</text>
+    <text x="900" y="317">SDA</text>
+    <text x="900" y="381">SCL</text>
+    <text x="900" y="448" font-weight="700">PCB CENTRAL</text>
+  </g>
+  <text x="44" y="529" font-size="20" font-weight="700" fill="#057e77">Le blindage se branche uniquement à SHLD1. Laisser SHLD2 libre.</text>
+  <text x="44" y="564" font-size="18">Avant raccordement, vérifier au multimètre que les trois électrodes et le blindage sont isolés les uns des autres.</text>
+</svg>

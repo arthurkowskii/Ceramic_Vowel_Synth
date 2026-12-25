@@ -1,4 +1,4 @@
-param([string]$Output = 'Ceramic_Vowel_Synth.exe')
+﻿param([string]$Output = 'Ceramic_Vowel_Synth_Babble.exe')
 $ErrorActionPreference = 'Stop'
 Push-Location $PSScriptRoot
 try {
