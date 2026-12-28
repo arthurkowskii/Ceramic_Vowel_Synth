@@ -2,9 +2,15 @@
 
 ## Direction active depuis le 28 décembre 2026 : Ceramic FX
 
-La tête devient un effet audio autonome. « La tête a sa propre manière de parler. Le musicien lui fournit une matière sonore et influence son comportement. » Le mouvement vocal doit déjà être intéressant les mains libres. Arthur a passé un après-midi à explorer Serum → Vowel Blender. Priorité au workflow en VST3, sans contrainte de carte audio. La langue est suspendue. Deux yeux seulement : tester la différence perceptible de trajectoire et de diction avec Morph et le caractère soufflé avec Breath. Tester en particulier le Model 15 comme matière sonore et l’Edge en sidechain d’articulation, inaudible directement.
+Visualiser les voyelles dans un espace 2D inspiré de Vowel Blender : antérieures à gauche, postérieures à droite, ouverture vers le bas. Le curseur et sa trace montrent les coordonnées du moteur en lecture seule.
 
-Départ à neuf dans `fx/`. Compiler avec `cmake -S . -B build` puis `cmake --build build --config Release --target CeramicFX_VST3 CeramicFXCheck --parallel 10`. Les consignes ci-dessous sur BABBLE, LARYNX, CLAY, Proto 0.1, leurs mappings, presets et l’électronique décrivent les archives. Les conserver intactes. Revoir la carte après validation du jeu.
+Interface de Ceramic Follow : Arthur veut un outil sobre et fonctionnel. Deux potentiomètres ronds identiques, Morph et Breath en pourcentage, indicateur INPUT discret. Chaque bouton est une macro expressive. Afficher en lecture seule le mélange de voyelles, la réponse des quatre formants, les fréquences, les Q et le drive. Aucun visage, œil illustré ni bouche animée dans ce VST. Les yeux restent les commandes de la sculpture physique.
+
+Après écoute de la 1.0, Arthur veut retrouver la logique physique de la tête dans `Ceramic Follow` (1.3, Cfsc) : une entrée audio, une sortie, deux yeux. Aucun sidechain ni horloge. L’entrée principale commande directement la diction. INPUT affiche l’activité détectée. Préserver la 1.0 et le laboratoire. Cibles `CeramicFollow_VST3` et `CeramicFollowCheck`.
+
+La tête devient un effet audio autonome. « La tête a sa propre manière de parler. Le musicien lui fournit une matière sonore et influence son comportement. » Le mouvement vocal doit déjà être intéressant les mains libres. Arthur a passé un après-midi à explorer Serum → Vowel Blender. Priorité au workflow en VST3, sans contrainte de carte audio. La langue est suspendue. Deux yeux seulement : tester la différence perceptible de diction avec Morph et le caractère soufflé avec Breath. Tester le Model 15 puis l’Edge directement dans l’entrée principale.
+
+Départ à neuf dans `fx/`. Compiler avec `cmake -S . -B build` puis `cmake --build build --config Release --target CeramicFX_VST3 CeramicFXCheck Experimental --parallel 10`. `Ceramic FX 1` (Cfxb) coexiste avec le checkpoint 0.1 `d16686f` (Cfxa). Garder deux paramètres dans l’effet ; les autres expériences de jeu vivent dans `lab/main.cpp`, application indépendante `experimental.exe`. L’étiquette 1.0 indique la version demandée pour l’essai, pas une validation artistique. Les consignes ci-dessous sur BABBLE, LARYNX, CLAY, Proto 0.1, leurs mappings, presets et l’électronique décrivent les archives. Les conserver intactes. Revoir la carte après validation du jeu.
 
 Arthur et Alexia, céramiste, conçoivent ensemble une tête creuse qui chante quand on en joue. Le dépôt et les photos restent privés. Demander l’accord d’Arthur avant toute publication, tout commit ou tout push.
 

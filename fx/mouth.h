@@ -18,90 +18,179 @@ class Mouth
     };
     struct Channel
     {
-        Band filters[4];
-        float bass{};
+        Band filters[4][2];
+        Band sub;
     } channels[2]{};
 
-    enum Vowel { U, O, A, E, I, Count };
+    enum Vowel { U, O, A, E, I, Uh, Eh, Ae, Count };
     float logHz[Count][4]{};
     float g[4]{}, scale[4]{};
-    float radians{}, smooth{}, attack{}, release{}, low{}, noiseGain{};
-    float shape{}, air{}, envelope{}, keyEnv{}, noise{};
+    float radians{}, smooth{}, attack{}, release{}, low{}, lowScale{}, noiseGain{};
+    float shape{}, air{}, envelope{}, keyEnv{}, noise{}, keyRelease{}, keyFloor{};
+    float inPower{}, outPower{}, lastVoice{}, gain{ 4.f }, meterRate{};
+    float openness{}, front{};
+    float vowelX{}, vowelY{};
+    static constexpr float weight[] = { 1.f, .98f, .81f, .37f };
     int counter{};
     uint32_t seed = 193431u;
-    static constexpr float damping[4] = { .18f, .115f, .105f, .12f };
+    static constexpr float baseDamping[4] = { .19f, .122f, .091f, .10f };
+    float damping[4] = { baseDamping[0], baseDamping[1], baseDamping[2], baseDamping[3] };
+    float colour[4] = { 1.f, 1.f, 1.f, 1.f };
+    float drive{ 1.45f }, voiceFade{ .82f }, airGain{ 1.f }, bassGain{ .94f };
     static float blend(float a, float b, float t) { return a + t * (b - a); }
+
+    void setFormant(int k, float target)
+    {
+        if (k == 0) openness = std::clamp((target - 8.1f) / 1.6f, 0.f, 1.f);
+        if (k == 1) front = std::clamp((target - 9.55f) / 1.7f, 0.f, 1.f);
+        float coeff = std::tan(std::min(1.3f, radians * std::exp2(target)));
+        g[k] = blend(g[k], coeff, smooth);
+        scale[k] = 1.f / (1.f + g[k] * (g[k] + damping[k]));
+    }
+
+    void follow(float opening, float brightness)
+    {
+        const float middle = 4.f * shape * (1.f - shape);
+        const float spread = .66f * shape + .34f * brightness;
+        const float open = opening * (.48f + .52f * middle)
+                         + .45f * middle * opening * (1.f - opening);
+        vowelX = spread;
+        vowelY = open;
+        const float shift = (shape - .5f) * .78f;
+        const float width = 1.32f - .72f * shape + .40f * air;
+        const float tilt = .72f * (shape - .5f) + .58f * air;
+        drive = 1.12f + 2.45f * shape * shape;
+        voiceFade = .70f + .29f * air;
+        airGain = (2.35f - 1.10f * air) * (1.f + .85f * opening * opening);
+        bassGain = .94f - .26f * air * air;
+        for (int k = 0; k < 4; ++k)
+        {
+            const float closed = blend(logHz[U][k], logHz[I][k], spread);
+            const float mid = blend(logHz[O][k], logHz[E][k], spread);
+            const float wide = blend(logHz[A][k], logHz[Ae][k], spread);
+            const float vowel = open < .5f ? blend(closed, mid, open * 2.f)
+                                           : blend(mid, wide, open * 2.f - 1.f);
+            damping[k] = baseDamping[k] * width;
+            colour[k] = 1.f + tilt * (.55f * k - .68f);
+            setFormant(k, vowel + shift);
+        }
+    }
 
     void articulate(double beat)
     {
-        static constexpr Vowel round[] = { U,O,A,O,U,E,O,A,U,A,O,U,O,E,A,O };
-        static constexpr Vowel sharp[] = { I,A,I,E,U,I,A,I,E,E,A,U,I,A,E,I };
-        double position = (beat - 8. * std::floor(beat / 8.)) * 2.;
-        int next = int(position) & 15, last = (next + 15) & 15;
-        float t = std::min(1.f, float(position - std::floor(position)) / (1.f - .92f * shape));
+        static constexpr Vowel round[] = { U,O,A,O,U,Uh,O,A,U,A,O,U,O,Eh,A,O };
+        static constexpr Vowel orbit[] = { A,I,U,O,Eh,A,U,I,A,E,O,A,I,Uh,A,U };
+        static constexpr Vowel sharp[] = { I,A,I,E,U,I,Ae,I,E,Ae,E,U,I,A,E,I };
+        static constexpr Vowel inserts[] = { O,E,I,Ae,U,Eh,O,A,E,U,A,I,E,Ae,O,I };
+        double position = (beat - 8. * std::floor(beat / 8.)) * 4.;
+        int step = int(position) & 31;
+        float t = std::min(1.f, float(position - std::floor(position)) / (1.f - .89f * shape));
         t = t * t * (3.f - 2.f * t);
+        float extra = std::clamp((shape - .48f) * 2.2f, 0.f, 1.f);
         for (int k = 0; k < 4; ++k)
         {
-            auto point = [this, k](int n) {
-                return blend(logHz[round[n]][k], logHz[sharp[n]][k], shape);
+            auto vowel = [this, k](int n) {
+                return shape < .5f ? blend(logHz[round[n]][k], logHz[orbit[n]][k], shape * 2.f)
+                                   : blend(logHz[orbit[n]][k], logHz[sharp[n]][k], shape * 2.f - 1.f);
             };
-            float freq = blend(point(last), point(next), t);
-            float target = blend(freq, logHz[k == 0 ? A : I][k], .91f * accent());
-            float coeff = std::tan(std::min(1.3f, radians * std::exp2(target)));
-            g[k] = blend(g[k], coeff, smooth);
-            scale[k] = 1.f / (1.f + g[k] * (g[k] + damping[k]));
+            auto point = [&](int i) {
+                int n = i / 2;
+                float v = vowel(n);
+                if ((i & 1) == 0) return v;
+                float between = blend(v, vowel((n + 1) & 15), .5f * (1.f - shape));
+                return blend(between, logHz[inserts[n]][k], extra);
+            };
+            float freq = blend(point(step), point((step + 1) & 31), t);
+            float target = blend(freq, logHz[shape < .55f ? A : Ae][k], .93f * accent());
+            setFormant(k, target);
         }
     }
 
 public:
+    struct Response
+    {
+        float radians{}, x{}, y{}, drive{}, cascade{};
+        float g[4]{}, damping[4]{}, level[4]{};
+    };
+
+    Response response() const
+    {
+        Response frame{ radians, vowelX, vowelY, drive, .78f + .20f * shape };
+        for (int k = 0; k < 4; ++k)
+        {
+            frame.g[k] = g[k];
+            frame.damping[k] = damping[k];
+            frame.level[k] = weight[k] * colour[k];
+        }
+        return frame;
+    }
+
     void prepare(double rate)
     {
         *this = Mouth{};
         constexpr float hz[Count][4] = {
             { 300, 780, 2240, 3320 }, { 470, 940, 2510, 3390 },
             { 820, 1330, 2680, 3530 }, { 530, 1930, 2540, 3480 },
-            { 280, 2330, 3070, 3720 }
+            { 280, 2330, 3070, 3720 }, { 610, 1160, 2430, 3380 },
+            { 470, 2110, 2720, 3520 }, { 740, 1770, 2550, 3470 }
         };
         for (int v = 0; v < Count; ++v)
             for (int k = 0; k < 4; ++k)
                 logHz[v][k] = std::log2(hz[v][k]);
         radians = float(3.141592653589793 / rate);
-        noiseGain = 1.65f * float(std::sqrt(rate / 48000.));
-        low = 1.f - std::exp(-260.f * radians);
+        noiseGain = 1.45f * float(std::sqrt(rate / 48000.));
+        low = std::tan(118.f * radians);
+        lowScale = 1.f / (1.f + low * (low + 1.414214f));
         attack = float(-std::expm1(-1. / (.002 * rate)));
-        release = float(-std::expm1(-1. / (.065 * rate)));
+        release = float(-std::expm1(-1. / (.021 * rate)));
+        keyRelease = float(-std::expm1(-1. / (.052 * rate)));
+        meterRate = float(-std::expm1(-1. / (.036 * rate)));
         smooth = 1.f;
         articulate(0.);
         smooth = float(-std::expm1(-8. / (.003 * rate)));
     }
 
-    float accent() const { return std::min(1.f, keyEnv * 5.f); }
+    float accent() const { return std::clamp((keyEnv - .76f * keyFloor) * 6.f, 0.f, 1.f); }
+    float jaw() const { return openness; }
+    float tonguePosition() const { return front; }
 
-    void advance(double beat, float morph, float breath, float key, float level)
+    void advance(double beat, float morph, float breath, float key, float level,
+                 float opening = -1.f, float brightness = 0.f)
     {
         shape = blend(shape, morph, attack * .2f);
         air = blend(air, breath, attack * .2f);
-        keyEnv = blend(keyEnv, key, key > keyEnv ? attack : release);
+        keyEnv = blend(keyEnv, key, key > keyEnv ? attack : keyRelease);
+        keyFloor = blend(keyFloor, keyEnv, keyRelease * .45f);
         envelope = blend(envelope, level, level > envelope ? attack : release);
+        inPower = blend(inPower, level * level, meterRate);
+        outPower = blend(outPower, lastVoice * lastVoice, meterRate);
+        lastVoice = 0.f;
         seed = 1664525u * seed + 1013904223u;
-        noise = (float(seed >> 8) / 8388608.f - 1.f) * envelope * air;
+        noise = (float(seed >> 8) / 8388608.f - 1.f) * envelope * air * (.35f + .65f * air);
         if (++counter == 8)
         {
             counter = 0;
-            articulate(beat);
+            float target = std::sqrt((.56f * inPower + .000016f) / (outPower + .000001f));
+            gain = blend(gain, std::clamp(target, .7f, 9.f), std::min(1.f, 8.f * meterRate));
+            if (opening >= 0.f) follow(opening, brightness);
+            else articulate(beat);
         }
     }
 
     float process(int index, float input)
     {
         auto& ch = channels[index];
-        ch.bass = blend(ch.bass, input, low);
-        float x = (input - ch.bass) * (1.f - .65f * air) + noise * noiseGain;
+        ch.sub.tick(input, low, 1.414214f, lowScale);
+        float x = std::tanh(input * drive) * (1.f - voiceFade * air) + noise * noiseGain * airGain;
         float voice = 0.f;
-        constexpr float gain[] = { 1.f, .82f, .52f, .32f };
         for (int k = 0; k < 4; ++k)
-            voice += gain[k] * ch.filters[k].tick(x, g[k], damping[k], scale[k]);
-        float y = .8f * ch.bass + .12f * input + (2.2f + .5f * accent()) * voice;
+        {
+            float first = ch.filters[k][0].tick(x, g[k], damping[k], scale[k]);
+            float second = ch.filters[k][1].tick(first, g[k], damping[k], scale[k]);
+            voice += weight[k] * colour[k] * blend(first, second, .78f + .20f * shape);
+        }
+        lastVoice = std::max(lastVoice, std::abs(voice));
+        float y = bassGain * ch.sub.s2 + gain * (1.f + .22f * accent()) * voice;
         return std::tanh(y);
     }
 };

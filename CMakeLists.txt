@@ -4,26 +4,43 @@ include(FetchContent)
 FetchContent_Declare(JUCE GIT_REPOSITORY https://github.com/juce-framework/JUCE.git
     GIT_TAG 8.0.18-security GIT_SHALLOW TRUE)
 FetchContent_MakeAvailable(JUCE)
-juce_add_plugin(CeramicFX
-    VERSION 0.1.0
+function(ceramic_effect target version bundle code name follow)
+juce_add_plugin(${target}
+    VERSION ${version}
     COMPANY_NAME "Arthur Kowskii"
-    BUNDLE_ID "com.arthurkowskii.ceramicfx"
+    BUNDLE_ID "com.arthurkowskii.${bundle}"
     PLUGIN_MANUFACTURER_CODE Akow
-    PLUGIN_CODE Cfxa
-    PRODUCT_NAME "Ceramic FX"
+    PLUGIN_CODE ${code}
+    PRODUCT_NAME "${name}"
     FORMATS VST3
     IS_SYNTH FALSE
     VST3_CATEGORIES Fx Filter)
-target_sources(CeramicFX PRIVATE fx/plugin.cpp)
-target_compile_features(CeramicFX PRIVATE cxx_std_17)
-target_compile_definitions(CeramicFX PUBLIC JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0
+target_sources(${target} PRIVATE fx/plugin.cpp)
+target_compile_features(${target} PRIVATE cxx_std_17)
+target_compile_definitions(${target} PUBLIC CERAMIC_FOLLOW=${follow} JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0
     JUCE_VST3_CAN_REPLACE_VST2=0)
-target_link_libraries(CeramicFX PRIVATE juce::juce_audio_processors)
-add_executable(CeramicFXCheck EXCLUDE_FROM_ALL fx/check.cpp)
-target_compile_features(CeramicFXCheck PRIVATE cxx_std_17)
-target_link_libraries(CeramicFXCheck PRIVATE CeramicFX)
-target_include_directories(CeramicFXCheck PRIVATE $<TARGET_PROPERTY:CeramicFX,INCLUDE_DIRECTORIES>)
-target_compile_definitions(CeramicFXCheck PRIVATE $<TARGET_PROPERTY:CeramicFX,COMPILE_DEFINITIONS>)
+target_link_libraries(${target} PRIVATE juce::juce_audio_processors)
+add_executable(${target}Check EXCLUDE_FROM_ALL fx/check.cpp)
+target_compile_features(${target}Check PRIVATE cxx_std_17)
+target_link_libraries(${target}Check PRIVATE ${target})
+target_include_directories(${target}Check PRIVATE $<TARGET_PROPERTY:${target},INCLUDE_DIRECTORIES>)
+target_compile_definitions(${target}Check PRIVATE $<TARGET_PROPERTY:${target},COMPILE_DEFINITIONS>)
+endfunction()
+
+ceramic_effect(CeramicFX 1.0.0 ceramicfx1 Cfxb "Ceramic FX 1" 0)
+ceramic_effect(CeramicFollow 1.3.0 ceramicfollow Cfsc "Ceramic Follow" 1)
+
+juce_add_gui_app(Experimental
+    VERSION 1.0.0
+    COMPANY_NAME "Arthur Kowskii"
+    BUNDLE_ID "com.arthurkowskii.ceramiclab"
+    PRODUCT_NAME "experimental")
+target_sources(Experimental PRIVATE lab/main.cpp)
+target_compile_features(Experimental PRIVATE cxx_std_17)
+target_compile_definitions(Experimental PRIVATE JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0)
+target_link_libraries(Experimental PRIVATE juce::juce_audio_utils)
+add_custom_command(TARGET Experimental POST_BUILD COMMAND ${CMAKE_COMMAND} -E copy_if_different
+    "$<TARGET_FILE:Experimental>" "${CMAKE_CURRENT_SOURCE_DIR}/experimental.exe")
 
 juce_add_plugin(Ceramic
     COMPANY_NAME "Arthur Kowskii"

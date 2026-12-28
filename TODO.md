@@ -2,7 +2,51 @@
 
 Mise à jour : 28 décembre 2026
 
+## Ceramic Follow 1.3 — macros et courbe
+
+- [x] Carte 2D des six voyelles avec pondération, curseur et historique de 15 positions à 30 Hz, en parallèle de la courbe. DSP inchangé. Capture de l’éditeur vérifiée, `CeramicFollowCheck` et pluginval niveau 5 sur copie installée réussis. Vérifier la lisibilité du mouvement en jeu dans REAPER.
+
+- [x] Morph : déplacement vocalique continu, ouverture, taille, Q, balance des formants et drive. Breath : excitation bruitée sensible aux attaques, réduction du voisé, élargissement et éclaircissement des résonances. Même identifiant et mêmes paramètres ; le son des anciennes automations évolue.
+- [x] Affichage à 30 Hz : pondération des six voyelles, drive avant saturation, fréquences et Q des sections, réponse complexe cumulée de la banque de filtres seule. Capture `build/eyes.png`. Pas de FFT de sortie.
+- [x] Comparatifs locaux `build/listening/macros/` : Serum 2, cinq positions espacées de 25 %. Tests mono/stéréo, transport, changements rapides et course Morph sur sources claires et sombres, compilation et pluginval niveau 5 sur copie installée réussis. Ancienne version dans `build/previous-follow-xc_vv25e/`.
+- [ ] Écouter en contexte les extrêmes des deux macros et leur combinaison, notamment le grave avec Breath au maximum.
+
+## Ceramic Follow 1.2 — entrée directe
+
+- [x] Interface simplifiée dans `fx/follow_editor.h` : deux potentiomètres ronds, pourcentages, INPUT. Plus de visage. Version installée, capture `build/eyes.png` vérifiée, `CeramicFollowCheck` et pluginval niveau 5 réussis. Moteur inchangé. Ancienne interface sauvegardée dans `build/previous-follow-i8qvwfwu/`.
+
+- [x] Remplacement de la 1.1 en conservant Cfsc, Morph et Breath. Un bus d’entrée et un de sortie mono ou stéréo, sans sidechain. INPUT suit l’activité de l’entrée principale. Copie précédente dans `build/previous-follow-ehowr4j2/`.
+- [x] `CeramicFollowCheck` : bus auxiliaires refusés, routage, état, transport, analyse et éditeur validés. Capture vérifiée, fichiers installés comparés au build et pluginval niveau 5 réussi. Vérifier la détection après rescan dans REAPER.
+
+## Ceramic Follow 1.1 — essai après écoute de la 1.0
+
+- [x] VST3 installé séparément. Énergie aiguë relative → voyelle, attaque et amplitude → ouverture, Morph → décalage sombre/clair. Sidechain optionnel. Pas de séquence ni de tempo dans Follow.
+- [x] `CeramicFollowCheck` : attaque, tenue, relâchement, brillance sur cinq fréquences d’échantillonnage, routage, éditeur, état et indépendance au transport (différence nulle en changeant BPM et position). Pluginval niveau 5 sur copie installée. Rendus Serum 2 et Current dans `build/listening/follow/`.
+- [ ] Comparer dans REAPER sur une même note en faisant varier le filtre du synthé puis les accents. Vérifier si une tenue stable garde assez de vie et si les attaques sont assez distinctes. Décision sur l’horloge ouverte.
+
+## Ceramic Lab — experimental.exe
+
+- [x] Application JUCE autonome dans `lab/main.cpp`, compilation Release et copie à la racine. Aucune entrée micro. Espace lance la boucle, 1–4 déclenchent les gestes, R modifie le motif. Quatre sources internes et import WAV (60 premières secondes, niveau normalisé). L’export recalcule quatre mesures et 850 ms de fin, sans enregistrer le jeu en temps réel.
+- [x] Ouverture, capture de la fenêtre et fermeture vérifiées. `experimental.exe --self-test` termine avec code 0 : export et relecture stéréo 48 kHz / 24 bits non silencieux pour chaque source et réimport du premier rendu comme cinquième source. Écriture via fichier temporaire.
+- [ ] Valider à l’écoute les gestes, les raccourcis sur clavier physique et le comportement des WAV en boucle. Garder les expériences séparées du VST à deux yeux.
+
+## Ceramic FX 1.0 — à écouter
+
+- [x] VST3 `Ceramic FX 1` installé dans `%LOCALAPPDATA%\Programs\Common\VST3` à côté de la 0.1. Deux yeux, huit voyelles, trois parcours interpolés et subdivisions supplémentaires en fin de course de Morph. Deux filtres par formant, grave séparé, gain de voix adaptatif, souffle plus court et accents de sidechain sensibles aux variations. La bouche affiche les cibles des deux premiers formants.
+- [x] Compilation Release, `CeramicFXCheck` (routage, état, ouverture et dessin de l’éditeur, liaison des yeux, mesures DSP), pluginval niveaux 5 et 7 sur copie installée. Test aléatoire sur six fréquences de 22,05 à 192 kHz avec changements brusques, stéréo en opposition et surcharge : sortie finie, bornée et retour au silence.
+- [x] Transport simulé : à 137 BPM, départs −0,25 et 7,75 temps et blocs de 127/512 échantillons, différence RMS nulle ; décaler d’un temps ou passer à 115 BPM modifie le signal. `build/Release/CeramicFXCheck.exe --snapshot` écrit `build/eyes.png`.
+- [x] Même protocole que pour la 0.1 ci-dessous à Morph 48 % : contraste 17,6 dB contre 10,1 dB ; dernier créneau au-dessus de −40 dB à Breath 100 % : 91 ms contre 319 ms. Mesure ponctuelle, pas un jugement à l’oreille.
+- [x] Rendu des VST3 Serum 2 et Current, initialisation et variantes unisson 7 voix ou pluck 428 ms, quatre notes isolées par timbre. Vingt WAV dans `build/listening/v1/` (hors Git). Sortie identique pour des blocs de 31, 128, 256, 1 024 échantillons aux réglages par défaut sur ces quatre essais.
+- [x] Deux WAV `Key_Off` / `Key_On` dans le même dossier : huit secondes, Serum 2 unisson en entrée et impulsions Current en commande, 120 BPM. Rendu direct par `Mouth`, différence RMS 0,148. Aucun signal du Current ajouté au mix.
+- [ ] Comparer en DAW la 0.1 et la 1.0 sur les mêmes pistes avec automation, vérifier la synchro aux bouclages, le grave sur façade, la ponctuation du sidechain et l’intérêt des deux gestes à l’oreille. Essai physique Model 15 et Edge à faire.
+
 ## Ceramic FX 0.1 — effet à deux yeux
+
+Après le checkpoint `d16686f` : essais locaux des VST3 à 48 kHz via Pedalboard 0.9.26. Scripts dans `build/probe/`, sept WAV dans `build/listening/` (hors Git, perdus si nettoyage de build). Aucun changement du plugin installé.
+
+- Bruit blanc RMS 0,08, fenêtres de 50 ms, 40 bandes de 100 Hz entre 200 et 4 200 Hz. Médiane sur 3 s de l’écart entre gain maximal et gain médian par fenêtre : Ceramic Morph 48 %, Breath 0 % = 10,1 dB ; Vowel Blender Man 2 au centre, Classic, Q 1 = 24,2 dB ; Vowel Changer A à fond = 14 dB. Ceramic bouge, les deux références sont fixes. À Q minimal, Blender descend à 10,3 dB.
+- Après coupure du bruit, dernier créneau de 1 ms au-dessus de −40 dB par rapport au RMS avant coupure, Breath 100 % : environ 319 ms sur Ceramic, 111 ms sur Blender (LOWS actif). Essai unique. Tester un souffle plus court et davantage de contraste à deux yeux constants après écoute.
+- WAV 12 s à RMS global égal : dent de scie 110 Hz tenue, puis impulsions de cette dent de scie, puis de bruit blanc. Blender : trajectoire XY de test, LOWS actif ; Ceramic : cycle interne. Aucune reconstitution de la session Serum.
 
 - [x] Nouveau moteur dans `fx/`, indépendant des synthés et de Proto 0.1 (archives). Quatre formants, cinq voyelles, cycle de huit temps avec seize positions, tempo hôte ou 140 BPM par défaut. Trajectoires originales, sans extraction de l’automation des prises d’Arthur.
 - [x] Morph déforme le parcours et raccourcit les transitions. Breath ajoute un bruit filtré dont le niveau suit la source. Le sidechain Articulation accentue et ouvre les voyelles.

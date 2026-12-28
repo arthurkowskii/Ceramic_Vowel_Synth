@@ -31,8 +31,8 @@ class Eyes final : public juce::AudioProcessorEditor, private juce::Timer
         {
             setTitle (name);
             setDescription (name + " amount, from 0 to 1");
-            setTooltip (name + ": drag around the eye, double-click to reset");
-            setSliderStyle (juce::Slider::Rotary);
+            setTooltip (name + ": drag up or down, double-click to reset");
+            setSliderStyle (juce::Slider::RotaryVerticalDrag);
             setRotaryParameters (arcStart, arcStart + arcSweep, true);
             setTextBoxStyle (juce::Slider::NoTextBox, false, 0, 0);
             setPopupDisplayEnabled (false, false, nullptr);
@@ -230,13 +230,16 @@ class Eyes final : public juce::AudioProcessorEditor, private juce::Timer
     };
 
     static constexpr int canvasWidth = 480;
-    static constexpr int canvasHeight = 280;
+    static constexpr int canvasHeight = 456;
 
     EyeDial morph;
     EyeDial breath;
     std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> morphAttachment;
     std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> breathAttachment;
     std::atomic<float>& activitySource;
+    std::atomic<float>& jawSource;
+    std::atomic<float>& widthSource;
+    float jaw{}, width{};
     float activityShown;
     float paintedActivity = -1.0f;
 
@@ -249,6 +252,9 @@ class Eyes final : public juce::AudioProcessorEditor, private juce::Timer
 
         morph.setActivity (activityShown);
         breath.setActivity (activityShown);
+        jaw += (jawSource.load() - jaw) * .63f;
+        width += (widthSource.load() - width) * .58f;
+        repaint (55, 274, 370, 181);
 
         if (activityShown != paintedActivity
             && (std::abs (activityShown - paintedActivity) >= 0.003f || activityShown == target))
@@ -261,11 +267,12 @@ class Eyes final : public juce::AudioProcessorEditor, private juce::Timer
 public:
     Eyes (juce::AudioProcessor& processor,
           juce::AudioProcessorValueTreeState& state,
-          std::atomic<float>& activity)
+          std::atomic<float>& activity, std::atomic<float>& opening, std::atomic<float>& spread)
         : juce::AudioProcessorEditor (processor),
           morph ("Morph", morphTint, juce::Colour (0xff7fc4c1), juce::Colour (0xff3d8d97), juce::Colour (0xff1c4a5b), -0.13f),
           breath ("Breath", breathTint, juce::Colour (0xff85bdcc), juce::Colour (0xff347b95), juce::Colour (0xff173a55), 0.085f),
           activitySource (activity),
+          jawSource (opening), widthSource (spread),
           activityShown (clampActivity (activity.load (std::memory_order_relaxed)))
     {
         setOpaque (true);
@@ -285,6 +292,8 @@ public:
         paintedActivity = activityShown;
         morph.setActivity (activityShown);
         breath.setActivity (activityShown);
+        jaw = jawSource.load();
+        width = widthSource.load();
 
         setSize (canvasWidth, canvasHeight);
         startTimerHz (30);
@@ -330,12 +339,12 @@ public:
         g.fillEllipse (29.8f, 19.2f, 1.3f, 1.3f);
         g.setColour (paper.withAlpha (0.74f));
         g.setFont (brandFont);
-        g.drawText ("CERAMIC FX", juce::Rectangle<float> (40.0f, 12.0f, 160.0f, 18.0f), juce::Justification::centredLeft, false);
+        g.drawText (CERAMIC_FOLLOW ? "CERAMIC FOLLOW  1.2" : "CERAMIC FX   1.0", juce::Rectangle<float> (40.0f, 12.0f, 220.0f, 18.0f), juce::Justification::centredLeft, false);
 
         const float meterX = 412.0f, meterY = 20.6f, meterWidth = 38.0f, meterHeight = 2.8f;
         g.setFont (tagFont);
         g.setColour (paper.withAlpha (0.42f));
-        g.drawText ("SIDECHAIN", juce::Rectangle<float> (298.0f, 13.0f, 108.0f, 16.0f), juce::Justification::centredRight, false);
+        g.drawText (CERAMIC_FOLLOW ? "INPUT" : "SIDECHAIN", juce::Rectangle<float> (298.0f, 13.0f, 108.0f, 16.0f), juce::Justification::centredRight, false);
 
         g.setColour (paper.withAlpha (0.11f));
         g.fillRoundedRectangle (meterX, meterY, meterWidth, meterHeight, meterHeight * 0.5f);
@@ -345,6 +354,7 @@ public:
             g.setColour (paper.withAlpha (0.62f));
             g.fillRoundedRectangle (meterX, meterY, lit, meterHeight, meterHeight * 0.5f);
         }
+       #if !CERAMIC_FOLLOW
         const float tipX = meterX + lit;
         const float tipY = meterY + meterHeight * 0.5f;
         const float halo = 4.0f + 1.2f * activityShown;
@@ -353,6 +363,7 @@ public:
         const float tipR = 2.0f + 0.35f * activityShown;
         g.setColour (morphTint.withAlpha (0.48f + 0.50f * activityShown));
         g.fillEllipse (tipX - tipR, tipY - tipR, tipR * 2.0f, tipR * 2.0f);
+       #endif
 
         auto legend = [&] (const EyeDial& dial, const juce::String& name, juce::Colour tint,
                            juce::Rectangle<float> row)
@@ -369,5 +380,38 @@ public:
         };
         legend (morph, "MORPH", morphTint, { 50.0f, 250.0f, 168.0f, 19.0f });
         legend (breath, "BREATH", breathTint, { 245.0f, 250.0f, 186.0f, 19.0f });
+        paintMouth (g);
+    }
+
+    void paintMouth (juce::Graphics& g)
+    {
+        juce::Graphics::ScopedSaveState save (g);
+        const float w = 77.f + 73.f * width;
+        const float h = 17.f + 48.f * jaw;
+        g.addTransform (juce::AffineTransform::rotation (.046f).translated (233.f, 344.f + jaw * 18.f));
+        juce::Path lip;
+        lip.startNewSubPath (-w, 0.f);
+        lip.cubicTo (-w, -h * 1.43f, -.34f * w, -h, -7.f, -h);
+        lip.cubicTo (.6f * w, -h, w, -.94f * h, w, 3.f);
+        lip.cubicTo (.99f * w, h * 1.28f, .52f * w, h, 5.f, h);
+        lip.cubicTo (-.58f * w, h, -w, h * 1.13f, -w, 0.f);
+        lip.closeSubPath();
+        g.setColour (juce::Colour (0xff622938));
+        g.strokePath (lip, juce::PathStrokeType (24.f));
+        g.setGradientFill (juce::ColourGradient (juce::Colour (0xffefbbaa), 0.f, -h,
+                                                   juce::Colour (0xffbd666b), 0.f, h, false));
+        g.strokePath (lip, juce::PathStrokeType (19.f));
+        g.setGradientFill (juce::ColourGradient (juce::Colour (0xff090610), 0.f, -h,
+                                                   juce::Colour (0xff411627), 0.f, h, false));
+        g.fillPath (lip);
+        g.reduceClipRegion (lip);
+        for (int i = -5; i <= 5; ++i)
+        {
+            float x = float (i) * w * .123f;
+            g.setColour (paper.withAlpha (.9f));
+            g.fillRoundedRectangle (x - 3.f, -h - 6.f, 8.f, 13.f + float ((i + 5) % 4), 3.f);
+            g.setColour (juce::Colour (0xffd1ab99));
+            g.fillRoundedRectangle (x, h - 6.f - float ((i + 5) % 3), 7.f, 14.f, 3.f);
+        }
     }
 };

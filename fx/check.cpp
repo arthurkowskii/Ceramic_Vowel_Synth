@@ -1,4 +1,5 @@
 #include "mouth.h"
+#include "follower.h"
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <iostream>
 
@@ -8,9 +9,20 @@ static bool checkRouting(int channels, int keyChannels)
     auto layout = fx->getBusesLayout();
     layout.getChannelSet(true, 0) = layout.getChannelSet(false, 0) =
         juce::AudioChannelSet::canonicalChannelSet(channels);
-    layout.getChannelSet(true, 1) = juce::AudioChannelSet::canonicalChannelSet(keyChannels);
+    if constexpr (CERAMIC_FOLLOW)
+    {
+        if (fx->getBusCount(true) != 1 || fx->getBusCount(false) != 1) return false;
+        if (keyChannels)
+        {
+            layout.inputBuses.add(juce::AudioChannelSet::canonicalChannelSet(keyChannels));
+            return !fx->checkBusesLayoutSupported(layout);
+        }
+    }
+    else
+        layout.getChannelSet(true, 1) = juce::AudioChannelSet::canonicalChannelSet(keyChannels);
     if (!fx->setBusesLayout(layout) || fx->getParameters().size() != 2)
         return false;
+    fx->setRateAndBufferSizeDetails(48000., 256);
     fx->prepareToPlay(48000., 256);
     juce::MemoryBlock state;
     auto* param = fx->getParameters()[0];
@@ -52,9 +64,164 @@ static bool checkRouting(int channels, int keyChannels)
         && (buffer.getMagnitude(0, 0, 256) > .001f) == (keyChannels != 0);
 }
 
-int main()
+struct Transport final : juce::AudioPlayHead
+{
+    PositionInfo position;
+    juce::Optional<PositionInfo> getPosition() const override { return position; }
+};
+
+static bool checkSync()
+{
+    Transport head;
+    std::unique_ptr<juce::AudioProcessor> fx(createPluginFilter());
+    fx->setPlayHead(&head);
+    auto render = [&](double ppq, double tempo, int block) {
+        head.position.setIsPlaying(true);
+        head.position.setBpm(tempo);
+        fx->setRateAndBufferSizeDetails(48000., block);
+        fx->prepareToPlay(48000., block);
+        juce::AudioBuffer<float> output(2, 48000);
+        juce::MidiBuffer midi;
+        for (int i = 0; i < 48000; ++i)
+            for (int c = 0; c < 2; ++c)
+                output.setSample(c, i, float(i % 300) / 600.f - .25f);
+        for (int i = 0; i < 48000; i += block)
+        {
+            head.position.setPpqPosition(ppq + i * tempo / 2880000.);
+            juce::AudioBuffer<float> chunk(output.getArrayOfWritePointers(), 2, i, std::min(block, 48000 - i));
+            fx->processBlock(chunk, midi);
+        }
+        fx->releaseResources();
+        return output;
+    };
+    auto reference = render(-.25, 137., 127);
+    auto delta = [&](double ppq, double tempo) {
+        auto output = render(ppq, tempo, 512);
+        output.addFrom(0, 0, reference, 0, 0, 48000, -1.f);
+        return output.getRMSLevel(0, 0, 48000);
+    };
+    float loop = delta(7.75, 137.), seek = delta(6.75, 137.), tempo = delta(-.25, 115.);
+    std::cout << "Transport RMS delta (loop/seek/tempo): " << loop << " / " << seek << " / " << tempo << '\n';
+    if constexpr (CERAMIC_FOLLOW)
+        return loop == 0.f && seek == 0.f && tempo == 0.f;
+    return loop < .0001f && seek > .01f && tempo > .01f;
+}
+
+static bool checkFollower(double rate)
+{
+    Follower follower;
+    follower.prepare(rate);
+    auto hold = [&](double hz, float amplitude, double duration) {
+        for (int i = 0; i < int(rate * duration); ++i)
+        {
+            float s = amplitude * float(std::sin(6.283185307 * hz * i / rate));
+            follower.push(s, -s);
+        }
+    };
+    hold(110., .25f, .02);
+    float onset = follower.jaw();
+    hold(110., .25f, .98);
+    float stable = follower.jaw(), dark = follower.front();
+    hold(110., .25f, .5);
+    if (std::abs(stable - follower.jaw()) > .025f) return false;
+    hold(2500., .25f, .25);
+    float bright = follower.front();
+    hold(0., 0.f, .2);
+    std::cout << rate << " attack/hold/release, dark/bright: " << onset << " / "
+              << stable << " / " << follower.jaw() << ", " << dark << " / " << bright << '\n';
+    return onset > stable + .25f && follower.jaw() < .02f && bright > dark + .65f;
+}
+
+static bool checkMacros(double rate)
+{
+    for (float brightness : { 0.f, 1.f })
+    {
+        float previous = -1.f;
+        for (int step = 0; step <= 4; ++step)
+        {
+            Mouth mouth;
+            mouth.prepare(rate);
+            for (int i = 0; i < int(rate * .15); ++i)
+            {
+                float input = .2f * std::sin(float(i * 690. / rate));
+                mouth.advance(0., step * .25f, .12f, 0.f, std::abs(input), .5f, brightness);
+                if (!std::isfinite(mouth.process(0, input))) return false;
+            }
+            if (mouth.tonguePosition() <= previous + .035f) return false;
+            previous = mouth.tonguePosition();
+        }
+    }
+    Mouth mouth;
+    mouth.prepare(rate);
+    for (int i = 0; i < int(rate); ++i)
+    {
+        float m = (i / 317) % 2 ? 1.f : 0.f;
+        float input = i < rate * .5 ? 2.f * std::sin(float(i * 1270. / rate)) : 0.f;
+        mouth.advance(0., m, 1.f - m, 0.f, std::abs(input), m, 1.f - m);
+        float output = mouth.process(0, input);
+        if (!std::isfinite(output) || std::abs(output) > 1.f
+            || (i > rate * .95 && std::abs(output) > .0001f)) return false;
+    }
+    return true;
+}
+
+static bool checkEditor(bool snapshot)
+{
+    std::unique_ptr<juce::AudioProcessor> fx(createPluginFilter());
+    fx->setRateAndBufferSizeDetails(48000., 256);
+    fx->prepareToPlay(48000., 256);
+    juce::AudioBuffer<float> buffer(2, 256);
+    juce::MidiBuffer midi;
+    buffer.clear();
+    fx->getParameters()[0]->setValueNotifyingHost(.27f);
+    fx->getParameters()[1]->setValueNotifyingHost(.77f);
+    for (int i = 0; i < 30; ++i)
+    {
+        for (int n = 0; n < 256; ++n)
+            for (int c = 0; c < 2; ++c)
+                buffer.setSample(c, n, float((i * 256 + n) % 180) / 360.f - .25f);
+        fx->processBlock(buffer, midi);
+    }
+    std::unique_ptr<juce::AudioProcessorEditor> editor(fx->createEditorAndMakeActive());
+    if (!editor || editor->getNumChildComponents() != 2)
+        return false;
+    for (int i = 0; i < 2; ++i)
+    {
+        auto* dial = dynamic_cast<juce::Slider*>(editor->getChildComponent(i));
+        if (!dial) return false;
+        dial->setValue(.33 + i * .5, juce::sendNotificationSync);
+        if (std::abs(fx->getParameters()[i]->getValue() - dial->getValue()) > .001)
+            return false;
+        dial->setValue(.27 + i * .5, juce::sendNotificationSync);
+    }
+    auto image = editor->createComponentSnapshot(editor->getLocalBounds());
+    fx->releaseResources();
+    if (snapshot)
+    {
+        juce::FileOutputStream stream(juce::File::getCurrentWorkingDirectory().getChildFile("build/eyes.png"));
+        if (!stream.openedOk() || !stream.setPosition(0) || stream.truncate().failed()
+            || !juce::PNGImageFormat().writeImageToStream(image, stream))
+            return false;
+    }
+    return image.isValid();
+}
+
+int main(int argc, char** argv)
 {
     juce::ScopedJuceInitialiser_GUI init;
+    if constexpr (CERAMIC_FOLLOW)
+        for (double rate : { 22050., 44100., 48000., 96000., 192000. })
+            if (!checkFollower(rate) || !checkMacros(rate)) return 6;
+    if (!checkSync())
+    {
+        std::cerr << "Transport sync failed\n";
+        return 5;
+    }
+    if (!checkEditor(argc == 2 && juce::String(argv[1]) == "--snapshot"))
+    {
+        std::cerr << "Editor or parameter binding failed\n";
+        return 4;
+    }
     for (int channels : { 1, 2 })
         for (int key : { 0, 1, 2 })
             if (!checkRouting(channels, key))

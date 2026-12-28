@@ -1,6 +1,11 @@
 #include <juce_audio_processors/juce_audio_processors.h>
 #include "mouth.h"
+#include "follower.h"
+#if CERAMIC_FOLLOW
+#include "follow_editor.h"
+#else
 #include "eyes.h"
+#endif
 
 class CeramicFX final : public juce::AudioProcessor
 {
@@ -16,13 +21,21 @@ class CeramicFX final : public juce::AudioProcessor
     std::atomic<float>* morph = state.getRawParameterValue("morph");
     std::atomic<float>* breath = state.getRawParameterValue("breath");
     std::atomic<float> activity{ 0.f };
+#if CERAMIC_FOLLOW
+    FollowMonitor monitor;
+#else
+    std::atomic<float> jaw{ 0.f }, width{ 0.f };
+#endif
     Mouth mouth;
+    Follower follower;
     double beat = 0., bpm = 140.;
 
 public:
     CeramicFX() : AudioProcessor(BusesProperties()
         .withInput("Source", juce::AudioChannelSet::stereo(), true)
+#if !CERAMIC_FOLLOW
         .withInput("Articulation", juce::AudioChannelSet::stereo(), false)
+#endif
         .withOutput("Output", juce::AudioChannelSet::stereo(), true)) {}
 
     bool isBusesLayoutSupported(const BusesLayout& layout) const override
@@ -30,8 +43,13 @@ public:
         auto valid = [](auto set) { return set == juce::AudioChannelSet::mono()
                                         || set == juce::AudioChannelSet::stereo(); };
         auto in = layout.getMainInputChannelSet();
+        if (!valid(in) || in != layout.getMainOutputChannelSet() || layout.outputBuses.size() != 1)
+            return false;
+        if constexpr (CERAMIC_FOLLOW)
+            return layout.inputBuses.size() == 1;
+        if (layout.inputBuses.size() != 2) return false;
         auto key = layout.getChannelSet(true, 1);
-        return valid(in) && in == layout.getMainOutputChannelSet() && (key.isDisabled() || valid(key));
+        return key.isDisabled() || valid(key);
     }
 
     void prepareToPlay(double rate, int) override
@@ -39,11 +57,14 @@ public:
         beat = 0.;
         bpm = 140.;
         mouth.prepare(rate);
+        follower.prepare(rate);
+        activity.store(0.f);
     }
     void releaseResources() override {}
     void processBlock(juce::AudioBuffer<float>& buffer, juce::MidiBuffer&) override
     {
         juce::ScopedNoDenormals guard;
+        if constexpr (!CERAMIC_FOLLOW)
         if (auto* head = getPlayHead())
             if (auto pos = head->getPosition())
             {
@@ -53,7 +74,7 @@ public:
                     beat = *ppq;
             }
         auto main = getBusBuffer(buffer, true, 0);
-        auto side = getChannelCountOfBus(true, 1) > 0 ? getBusBuffer(buffer, true, 1)
+        auto side = !CERAMIC_FOLLOW && getChannelCountOfBus(true, 1) > 0 ? getBusBuffer(buffer, true, 1)
                                                      : juce::AudioBuffer<float>{};
         const auto peak = [](const auto& audio, int i) {
             float value = 0.f;
@@ -62,15 +83,24 @@ public:
             return value;
         };
         const float m = morph->load(), b = breath->load();
-        const double step = bpm / (60. * getSampleRate());
+        const double step = CERAMIC_FOLLOW ? 0. : bpm / (60. * getSampleRate());
         for (int i = 0; i < main.getNumSamples(); ++i)
         {
-            mouth.advance(beat, m, b, peak(side, i), peak(main, i));
+            if constexpr (CERAMIC_FOLLOW)
+                follower.push(main.getSample(0, i), main.getSample(main.getNumChannels() - 1, i));
+            mouth.advance(beat, m, b, CERAMIC_FOLLOW ? 0.f : peak(side, i), peak(main, i),
+                          CERAMIC_FOLLOW ? follower.jaw() : -1.f, follower.front());
             for (int c = 0; c < main.getNumChannels(); ++c)
                 main.setSample(c, i, mouth.process(c, main.getSample(c, i)));
             beat += step;
         }
-        activity.store(mouth.accent());
+        activity.store(CERAMIC_FOLLOW ? follower.jaw() : mouth.accent());
+#if CERAMIC_FOLLOW
+        monitor.publish(mouth.response());
+#else
+        jaw.store(mouth.jaw());
+        width.store(mouth.tonguePosition());
+#endif
     }
 
     void getStateInformation(juce::MemoryBlock& data) override
@@ -82,7 +112,14 @@ public:
         if (auto xml = getXmlFromBinary(data, size); xml && xml->hasTagName("CeramicFX"))
             state.replaceState(juce::ValueTree::fromXml(*xml));
     }
-    juce::AudioProcessorEditor* createEditor() override { return new Eyes(*this, state, activity); }
+    juce::AudioProcessorEditor* createEditor() override
+    {
+#if CERAMIC_FOLLOW
+        return new FollowEditor(*this, state, activity, monitor);
+#else
+        return new Eyes(*this, state, activity, jaw, width);
+#endif
+    }
     bool hasEditor() const override { return true; }
     const juce::String getName() const override { return JucePlugin_Name; }
     double getTailLengthSeconds() const override { return .5; }
