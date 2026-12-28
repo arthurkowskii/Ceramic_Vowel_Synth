@@ -1,6 +1,16 @@
 ﻿# Tête en céramique — suivi du prototype
 
-Mise à jour : 25 décembre 2026
+Mise à jour : 28 décembre 2026
+
+## Ceramic FX 0.1 — effet à deux yeux
+
+- [x] Nouveau moteur dans `fx/`, indépendant des synthés et de Proto 0.1 (archives). Quatre formants, cinq voyelles, cycle de huit temps avec seize positions, tempo hôte ou 140 BPM par défaut. Trajectoires originales, sans extraction de l’automation des prises d’Arthur.
+- [x] Morph déforme le parcours et raccourcit les transitions. Breath ajoute un bruit filtré dont le niveau suit la source. Le sidechain Articulation accentue et ouvre les voyelles.
+- [x] `CeramicFXCheck` : dent de scie à 110 Hz, 22,05/44,1/48/96/192 kHz. Sortie finie et bornée, différences mesurées pour mouvement autonome, Morph, Breath et sidechain. Aucune fuite avec source silencieuse. Ces tests portent sur le moteur seul.
+- [x] Processeur JUCE : rappel des deux paramètres, entrée mono/stéréo × sidechain désactivé/mono/stéréo, modulation effective par le dernier canal auxiliaire. Interface à deux yeux intégrée. Release et copie installée dans `%LOCALAPPDATA%\Programs\Common\VST3\Ceramic FX.vst3` validées par pluginval 1.0.4 niveau 5. Essai en DAW à faire.
+- [ ] Écoute Arthur : Serum seul, puis Model 15 en entrée et Edge en sidechain. Vérifier si Morph est lisible à l’oreille, si le souffle reste lié au timbre et si les accents suivent les frappes sans écraser le mouvement. Comparer à niveau égal aux deux références du 27 décembre. Langue et choix de carte suspendus.
+
+Les listes qui suivent documentent l’ancienne direction.
 
 ## Repartir de zéro sur le son — Proto 0.1 (25 décembre 2026)
 

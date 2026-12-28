@@ -4,6 +4,27 @@ include(FetchContent)
 FetchContent_Declare(JUCE GIT_REPOSITORY https://github.com/juce-framework/JUCE.git
     GIT_TAG 8.0.18-security GIT_SHALLOW TRUE)
 FetchContent_MakeAvailable(JUCE)
+juce_add_plugin(CeramicFX
+    VERSION 0.1.0
+    COMPANY_NAME "Arthur Kowskii"
+    BUNDLE_ID "com.arthurkowskii.ceramicfx"
+    PLUGIN_MANUFACTURER_CODE Akow
+    PLUGIN_CODE Cfxa
+    PRODUCT_NAME "Ceramic FX"
+    FORMATS VST3
+    IS_SYNTH FALSE
+    VST3_CATEGORIES Fx Filter)
+target_sources(CeramicFX PRIVATE fx/plugin.cpp)
+target_compile_features(CeramicFX PRIVATE cxx_std_17)
+target_compile_definitions(CeramicFX PUBLIC JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0
+    JUCE_VST3_CAN_REPLACE_VST2=0)
+target_link_libraries(CeramicFX PRIVATE juce::juce_audio_processors)
+add_executable(CeramicFXCheck EXCLUDE_FROM_ALL fx/check.cpp)
+target_compile_features(CeramicFXCheck PRIVATE cxx_std_17)
+target_link_libraries(CeramicFXCheck PRIVATE CeramicFX)
+target_include_directories(CeramicFXCheck PRIVATE $<TARGET_PROPERTY:CeramicFX,INCLUDE_DIRECTORIES>)
+target_compile_definitions(CeramicFXCheck PRIVATE $<TARGET_PROPERTY:CeramicFX,COMPILE_DEFINITIONS>)
+
 juce_add_plugin(Ceramic
     COMPANY_NAME "Arthur Kowskii"
     BUNDLE_ID "com.arthurkowskii.ceramic"

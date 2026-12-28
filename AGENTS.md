@@ -1,5 +1,11 @@
 # Ceramic Vowel Synth
 
+## Direction active depuis le 28 décembre 2026 : Ceramic FX
+
+La tête devient un effet audio autonome. « La tête a sa propre manière de parler. Le musicien lui fournit une matière sonore et influence son comportement. » Le mouvement vocal doit déjà être intéressant les mains libres. Arthur a passé un après-midi à explorer Serum → Vowel Blender. Priorité au workflow en VST3, sans contrainte de carte audio. La langue est suspendue. Deux yeux seulement : tester la différence perceptible de trajectoire et de diction avec Morph et le caractère soufflé avec Breath. Tester en particulier le Model 15 comme matière sonore et l’Edge en sidechain d’articulation, inaudible directement.
+
+Départ à neuf dans `fx/`. Compiler avec `cmake -S . -B build` puis `cmake --build build --config Release --target CeramicFX_VST3 CeramicFXCheck --parallel 10`. Les consignes ci-dessous sur BABBLE, LARYNX, CLAY, Proto 0.1, leurs mappings, presets et l’électronique décrivent les archives. Les conserver intactes. Revoir la carte après validation du jeu.
+
 Arthur et Alexia, céramiste, conçoivent ensemble une tête creuse qui chante quand on en joue. Le dépôt et les photos restent privés. Demander l’accord d’Arthur avant toute publication, tout commit ou tout push.
 
 ## Reprise du projet
