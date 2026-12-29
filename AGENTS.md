@@ -1,5 +1,7 @@
 # Ceramic Vowel Synth
 
+Crédit du README en anglais : Alexia Vergès, céramiste diplômée des Arts Décoratifs de Paris. Garder le ton d’un journal d’atelier.
+
 ## Essai parallèle du 29 décembre 2026 : Ceramic Sine 0.1
 
 Arthur veut une resynthèse exclusivement sinusoïdale, isolée du DSP de Follow. VST3 distinct `CeramicSine_VST3` (Csna), sources `sine/`. Référence : Andrew Huang et Undulae, 1:33–3:18, démonstrations de Philip Rubin. Sélecteur Speech 1970s, Spectral, Ceramic, Hybrid et deux yeux Articulation / Harmonicity. Garder Follow 1.4 indépendant. Validation artistique en attente.

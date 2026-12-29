@@ -2,6 +2,13 @@
 
 Mise à jour : 29 décembre 2026
 
+## Présentation du projet
+
+- [x] Journal en anglais : crédit d’Alexia Vergès, rôles des yeux vérifiés dans `fx/diction.h` et `sine/engine.h`, pistes Follow et Sine distinguées des essais physiques à venir.
+
+- [x] README ajouté avec les trois sculptures, la langue et la carte. Fichiers visuels présents dans le dépôt local.
+- [ ] Ajouter une photo de la tête de l’instrument après cuisson, quand elle sera disponible.
+
 ## Ceramic Follow 1.9 — Breath II
 
 - [x] Sélecteur de la 1.8 rétabli, Breath II ajouté en dernier. Sauvegarde 1.8 : `build/previous-follow-lxa690sa/`. Ceramic Sine reste indépendant.
