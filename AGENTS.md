@@ -1,6 +1,6 @@
 # Ceramic Vowel Synth
 
-Crédit du README en anglais : Alexia Vergès, céramiste diplômée des Arts Décoratifs de Paris. Garder le ton d’un journal d’atelier.
+README en anglais : ton scientifique, distinguer méthodes, mesures, observations d’écoute et hypothèses. Éviter les accroches promotionnelles. Crédit : Alexia Vergès, céramiste diplômée des Arts Décoratifs de Paris.
 
 ## Essai parallèle du 29 décembre 2026 : Ceramic Sine 0.1
 

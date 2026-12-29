@@ -1,56 +1,63 @@
 # Ceramic Vowel Synth
 
-What would it feel like to play a face? Imagine holding a bass note with one hand and turning a ceramic eye with the other. Somewhere inside the head, the bass starts trying to pronounce a vowel.
+Ceramic Vowel Synth is an experimental audio instrument built around a hollow ceramic head. The current research focuses on how pitch, amplitude and spectral changes in an incoming signal can drive vowel articulation in real time.
 
-We're building that instrument together. **Alexia Vergès**, a ceramic artist and graduate of the École des Arts Décoratifs de Paris, is sculpting the head. I’m Arthur, and I’m working on its voice and the electronics that will eventually go inside it.
+The proposed instrument has two rotary controls built into the eyes and a loudspeaker inside the head. Two VST3 prototypes currently serve as a test environment for the synthesis methods and control mappings.
 
-## Alexia’s heads
+**Alexia Vergès**, a ceramic artist and graduate of the École des Arts Décoratifs de Paris, is developing the sculpture. **Arthur** is developing the audio processing and electronics.
+
+## Sculptural references
 
 | Midnight blue | Pink head | Rabbit |
 | :---: | :---: | :---: |
 | ![Blue glazed head with tiny teeth](references/alexia-bleu.jpg) | ![Pink head with its mouth wide open](references/alexia-rose.jpg) | ![Rabbit ears and pink lips](references/alexia-lapin.jpg) |
 
-Look at how little room the teeth take up in those enormous mouths. The eyes seem to be watching two different things at once. There’s something funny and slightly unsettling about them, and I’d love to hear a little of that in the voice.
+These three works by Alexia Vergès illustrate the facial proportions that informed the instrument design, particularly the asymmetric eyes and large mouth opening. The sculpture intended for the instrument is still in progress.
 
-These are three of Alexia’s pieces that inspired the project. The head we’re making for the instrument is still taking shape. While Alexia works on the clay, I’m trying out voices as VST3 plug-ins on my computer.
+## Audio research · December 2026
 
-## Studio notes · December 2026
+Early prototypes used MIDI note events to trigger successive syllables. The current prototypes derive articulation directly from the audio input. This allows us to study how repeated notes, sustained tones and legato transitions affect vowel movement without an external clock or a predefined syllable sequence.
 
-### Ceramic Follow: lending the head your synth
+### Ceramic Follow: formant filtering
 
-The early prototypes made their own sound. You could play a melody on a MIDI keyboard and advance through a string of invented syllables, one per note. Then I spent an afternoon running Serum through Vowel Blender and came away with a different question: what if you could plug any synth into the head and hear it speak in its own accent?
+[Ceramic Follow](fx/) processes the input through four resonant filters. Their centre frequencies follow a trajectory in a two-dimensional vowel space. The horizontal axis represents tongue position from front to back, and the vertical axis represents mouth opening.
 
-That’s the idea behind [Ceramic Follow](fx/). Play a short note twice, then slide up to a higher one. Each attack can start a little movement of the mouth. The slide can start another, even if you never lift your finger. The pitch relative to what you just played helps steer the vowel. Hold still and the gesture settles. You set the rhythm.
+For monophonic signals, relative pitch helps determine the target vowel. An attack, a repeated note or a pitch transition can trigger a brief movement towards that target. On a sustained note, the movement settles. This distinction allows a change in pitch to produce a new articulation even without a new amplitude onset.
 
-Four resonant filters shape the incoming sound into vowels. The head already moves between them with both hands off the controls. Here’s what the two eyes do in the version we keep coming back to:
+The reference configuration uses the following control mapping:
 
-| Eye | Knob | What to listen for |
+| Eye | Parameter | Effect |
 | --- | --- | --- |
-| Left | **Morph** | Repeat the same note as you turn it up. The mouth moves farther and faster through each vowel gesture. |
-| Right | **Breath** | Hold a note and turn it up slowly. A breathy edge builds around the pitched sound. |
+| Left | **Morph** | Increasing the value increases the extent and speed of each movement through vowel space. |
+| Right | **Breath** | Controls the level of the noise component used to simulate aspiration. |
 
-Breath is my favourite setting for the right eye so far, but I can sometimes hear the noise sitting on top of the synth as a separate layer. In **Breath II**, the vibration of the incoming note shapes the airflow. The next listening test is simple: does it sound like the same mouth is making both sounds?
+In preliminary listening, the noise introduced by **Breath** was sometimes perceptible as a separate layer. An alternative mapping, **Breath II**, modulates the noise with the vibration of the source. A listening comparison at matched levels is planned to assess whether this improves perceptual integration.
 
-### Ceramic Sine: how few tones can sound like a mouth?
+### Ceramic Sine: sinusoidal resynthesis
 
-An Andrew Huang and Undulae video led me to Philip Rubin’s sine-wave speech demonstrations. What caught my ear was how a handful of moving whistles could suddenly sound like someone talking.
+Philip Rubin’s sine-wave speech demonstrations motivated a second approach. In sine-wave speech, a small number of time-varying sinusoids approximate the trajectories of speech resonances. The project explores how much vowel identity and melodic information these trajectories can convey when the input is a musical signal.
 
-[Ceramic Sine](sine/) is a separate experiment. Every sound you hear at its output comes from sine waves. I’m trying four ways of deciding where those waves should go:
+[Ceramic Sine](sine/) synthesises its entire output from sine waves. Four modes determine their frequencies and amplitudes:
 
-| Mode | What it listens for |
+| Mode | Method |
 | --- | --- |
-| **Speech 1970s** | Follows up to three resonances in the input, the kind that give a vowel its identity. Each one gets a sine wave. |
-| **Spectral** | Tracks up to sixteen individual tones in the sound, following their pitch and level. |
-| **Ceramic** | Uses pitch, loudness and brightness to invent a mouth movement of its own. |
-| **Hybrid** | Adds a sine wave at the detected pitch of the note to the Ceramic voice. |
+| **Speech 1970s** | Uses linear predictive coding (LPC) to estimate up to three resonances and assigns a sinusoid to each. |
+| **Spectral** | Tracks the frequencies and amplitudes of up to 16 spectral partials. |
+| **Ceramic** | Generates synthetic formant trajectories from input pitch, level and spectral brightness. |
+| **Hybrid** | Adds a sinusoid at the estimated fundamental frequency to the Ceramic output. |
 
-The eyes get a different job here. On the left, **Articulation** controls how far the tones stray from their reference frequencies. On the right, **Harmonicity** pulls them towards whole-number multiples of the note’s pitch, whenever the plug-in can detect it.
+| Eye | Parameter | Effect |
+| --- | --- | --- |
+| Left | **Articulation** | Scales frequency deviations from mode-specific reference values. At 50%, the trajectories retain their original extent. |
+| Right | **Harmonicity** | When pitch detection succeeds, shifts each sinusoid towards the nearest positive integer multiple of the estimated fundamental frequency. |
 
-I want to run the same bass line through Ceramic and Hybrid. Does adding the low note back make the melody easier to follow? And when I turn up Harmonicity, at what point do I stop hearing a mouth and start hearing a synth again?
+**Preliminary bench test.** On a synthetic vowel with target resonances at 500, 1,500 and 2,600 Hz, the Speech mode produced peaks at approximately 530, 1,502 and 2,602 Hz. This single test checks frequency tracking on a controlled signal. Vowel recognition and speech intelligibility remain untested.
 
-### A tongue you can play
+The next listening comparison will use the same bass line in Ceramic and Hybrid modes to assess the contribution of the fundamental to melodic clarity. A separate test will vary Harmonicity while keeping Articulation fixed to assess changes in perceived vowel identity.
 
-One of our earlier sketches gave the head a touch-sensitive tongue with three sensing zones. We’ve put it on hold while we find out how much expression we can get from the eyes alone.
+## Tactile interface
+
+An earlier design included a tongue with three capacitive sensing zones. Development is on hold while we evaluate the range of articulation available with the two rotary controls alone.
 
 [![Preview of the touch-sensitive tongue](references/Langue.png)](references/Langue-coupe.png)
 
@@ -58,8 +65,10 @@ One of our earlier sketches gave the head a touch-sensitive tongue with three se
 
 ## PCB — Work in progress
 
-The goal is to unplug the computer. Our first [CERAMIC_01 board design](hardware/CERAMIC_01/) pairs a Teensy 4.1 with an audio board and two rotary encoders, one behind each eye. It also has connections for the tongue. We’ll revisit the design once we’ve settled on how the instrument plays.
+The [CERAMIC_01 board](hardware/CERAMIC_01/) is designed for standalone operation using a Teensy 4.1, an SGTL5000 audio board and two rotary encoders. The current revision also includes an FDC1004 capacitance converter for the tongue electrodes. The audio prototypes currently run on a computer. Embedded processing and mechanical integration remain to be validated.
 
 ![3D render of the CERAMIC_01 circuit board](hardware/CERAMIC_01/output/board_iso_final.png)
 
-One decision has to wait until the clay is fired. We want to try a small speaker directly behind the mouth, then move it up into the hollow of the head. I’m curious how much of the voice the ceramic itself will give us.
+## Acoustic testing
+
+Once the sculpture has been fired, we plan to compare two loudspeaker positions: directly behind the mouth and near the top of the cavity. Using the same speaker and input signal in both positions will help isolate the effect of placement on the sound radiated through the mouth.

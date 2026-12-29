@@ -4,7 +4,7 @@ Mise à jour : 29 décembre 2026
 
 ## Présentation du projet
 
-- [x] Journal en anglais : crédit d’Alexia Vergès, rôles des yeux vérifiés dans `fx/diction.h` et `sine/engine.h`, pistes Follow et Sine distinguées des essais physiques à venir.
+- [x] README scientifique en anglais : rôles des yeux vérifiés dans `fx/diction.h` et `sine/engine.h`, mesure sur voyelle synthétique distinguée des évaluations perceptives à venir.
 
 - [x] README ajouté avec les trois sculptures, la langue et la carte. Fichiers visuels présents dans le dépôt local.
 - [ ] Ajouter une photo de la tête de l’instrument après cuisson, quand elle sera disponible.
