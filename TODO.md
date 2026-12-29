@@ -6,7 +6,7 @@ Mise à jour : 29 décembre 2026
 
 - [x] README scientifique en anglais : rôles des yeux vérifiés dans `fx/diction.h` et `sine/engine.h`, mesure sur voyelle synthétique distinguée des évaluations perceptives à venir.
 
-- [x] README ajouté avec les trois sculptures, la langue et la carte. Fichiers visuels présents dans le dépôt local.
+- [x] Galerie du README remplacée par une photo des deux têtes au format 16:9. Les trois photos originales restent dans `references/`.
 - [ ] Ajouter une photo de la tête de l’instrument après cuisson, quand elle sera disponible.
 
 ## Ceramic Follow 1.9 — Breath II

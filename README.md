@@ -8,11 +8,9 @@ The proposed instrument has two rotary controls built into the eyes and a loudsp
 
 ## Sculptural references
 
-| Midnight blue | Pink head | Rabbit |
-| :---: | :---: | :---: |
-| ![Blue glazed head with tiny teeth](references/alexia-bleu.jpg) | ![Pink head with its mouth wide open](references/alexia-rose.jpg) | ![Rabbit ears and pink lips](references/alexia-lapin.jpg) |
+![Two glazed ceramic heads by Alexia Vergès facing each other, with loudspeakers visible through their open mouths](references/alexia-heads.png)
 
-These three works by Alexia Vergès illustrate the facial proportions that informed the instrument design, particularly the asymmetric eyes and large mouth opening. The sculpture intended for the instrument is still in progress.
+These two sculptures by Alexia Vergès illustrate how the mouth opening exposes the loudspeaker inside each head. The sculpture intended for the instrument is still in progress.
 
 ## Audio research · December 2026
 
