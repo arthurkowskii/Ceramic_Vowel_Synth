@@ -2,6 +2,9 @@
 #include "follower.h"
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <iostream>
+#ifndef CERAMIC_FM
+#define CERAMIC_FM 0
+#endif
 
 static bool checkRouting(int channels, int keyChannels)
 {
@@ -20,7 +23,7 @@ static bool checkRouting(int channels, int keyChannels)
     }
     else
         layout.getChannelSet(true, 1) = juce::AudioChannelSet::canonicalChannelSet(keyChannels);
-    if (!fx->setBusesLayout(layout) || fx->getParameters().size() != 2)
+    if (!fx->setBusesLayout(layout) || fx->getParameters().size() != (CERAMIC_FM ? 8 : 2))
         return false;
     fx->setRateAndBufferSizeDetails(48000., 256);
     fx->prepareToPlay(48000., 256);
@@ -132,6 +135,36 @@ static bool checkFollower(double rate)
     return onset > stable + .25f && follower.jaw() < .02f && bright > dark + .65f;
 }
 
+static bool checkDiction(double rate)
+{
+    Diction d;
+    d.prepare(rate);
+    auto play = [&](double hz, double seconds) {
+        for (int n = 0; n < int(rate * seconds); ++n)
+        {
+            float s = .25f * float(std::sin(n * 6.283185307 * hz / rate));
+            d.push(s, -s);
+        }
+    };
+    play(55., .6);
+    float low = d.midi();
+    auto first = d.count();
+    play(110., .3);
+    auto second = d.count();
+    float mid = d.midi();
+    play(0., .15);
+    float silence = d.midi();
+    for (int i = 0; i < 4; ++i)
+    {
+        play(220., .1);
+        play(0., .07);
+    }
+    std::cout << rate << " notes " << low << " " << mid << " silence " << silence
+              << " events " << first << "/" << second << "/" << d.count() << '\n';
+    return std::abs(low - 33.f) < .3f && std::abs(mid - 45.f) < .3f && silence == 0.f
+        && first == 1 && second == 2 && d.count() == 6;
+}
+
 static bool checkMacros(double rate)
 {
     for (float brightness : { 0.f, 1.f })
@@ -183,7 +216,7 @@ static bool checkEditor(bool snapshot)
         fx->processBlock(buffer, midi);
     }
     std::unique_ptr<juce::AudioProcessorEditor> editor(fx->createEditorAndMakeActive());
-    if (!editor || editor->getNumChildComponents() != 2)
+    if (!editor || editor->getNumChildComponents() != (CERAMIC_FM ? 3 : 2))
         return false;
     for (int i = 0; i < 2; ++i)
     {
@@ -211,7 +244,7 @@ int main(int argc, char** argv)
     juce::ScopedJuceInitialiser_GUI init;
     if constexpr (CERAMIC_FOLLOW)
         for (double rate : { 22050., 44100., 48000., 96000., 192000. })
-            if (!checkFollower(rate) || !checkMacros(rate)) return 6;
+            if (!checkFollower(rate) || !checkMacros(rate) || !checkDiction(rate)) return 6;
     if (!checkSync())
     {
         std::cerr << "Transport sync failed\n";

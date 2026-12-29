@@ -1,6 +1,41 @@
 ﻿# Tête en céramique — suivi du prototype
 
-Mise à jour : 28 décembre 2026
+Mise à jour : 29 décembre 2026
+
+## Ceramic FM 1.0 — essai pour le deuxième œil
+
+- [x] VST3 séparé installé. Oscillateur libre, cinq formes, trois destinations, réglage de forme, fréquence, polarité et profondeur. Export texte par Copy settings.
+- [x] CeramicFMCheck, CeramicFollowCheck et pluginval 5 réussis. Sur le VST3 installé à 48 kHz, extrait Serum 2 identique à Follow 1.4 à profondeur nulle ; 45 combinaisons à 3, 220 et 20 000 Hz testées par blocs de 128 et 511, rappel de fréquence et profondeur vérifié.
+- [ ] Écouter les trois destinations dans REAPER, vérifier le texte copié et choisir le paramètre de l’œil avec Arthur. Valeurs exactes de la vidéo inconnues.
+
+## Retour à Ceramic Follow 1.4
+
+- [x] Arthur écarte Decay pour l’instant. Bundle 1.4 original restauré, paramètres Morph et Breath (12 % par défaut) vérifiés, pluginval 5 réussi. Sources recompilées et CeramicFollowCheck réussi. Sauvegarde 1.7 dans `build/previous-follow-tjt1c5yq/`.
+- [ ] REAPER avait chargé la 1.7 pendant le remplacement ; redémarrer pour retrouver Breath.
+
+## Ceramic Follow 1.7 — accent de timbre
+
+- [x] Suppression du mélange dry/wet. Accent Q ×2,25 et drive ×4, montée 1,5 ms puis décroissance quadratique de 15 à 1 600 ms. Jauge ACCENT. Test des durées et de 16 répétitions réussi. Sur le VST3 installé, cinq réglages donnent des attaques différentes et la même tenue traitée à 3 s. Pluginval 5 réussi. Sauvegarde 1.6 : `build/previous-follow-iqpan8j4/`.
+- [ ] Juger à l’oreille la force de l’accent sur basse et arpégiateur.
+
+## Ceramic Follow 1.6 — enveloppe de l’effet
+
+- [x] Decay ramène le signal à l’entrée originale, module ouverture, mouvement et résonance. VOICE affiche la proportion traitée. L’excitation soufflée est indépendante de Decay avant mélange.
+- [x] Après une première compilation périmée malgré le test interne, recompilation de plugin.cpp et vérification directe du VST3 installé via `build/probe/drycheck.py installed` : derniers échantillons différents à 48 kHz 719/2879/8638/23999 puis maintien sur 2 s. Pluginval 5 et CeramicFollowCheck réussis. Sauvegarde 1.5 : `build/previous-follow-jxo3sgyr/`.
+- [ ] Comparer sur l’arpégiateur réel avec HOLD. Toujours contrôler la copie installée après compilation.
+
+## Ceramic Follow 1.5 — essai Morph / Decay
+
+- [x] Decay agit sur la durée du geste, la fermeture, les consonnes, le lissage et la résonance. Souffle interne, grave conservé. Nouvel ID `decay`. Rappel testé d’un état 1.4 : Morph conservé, Decay à 42 %, automation Breath non transférée.
+- [x] Seize attaques sur seize en doubles croches synthétiques à 140 BPM sur cinq fréquences, rendus Serum 2 et sinus 55 Hz, pluginval niveau 5 sur copie installée. Version 1.4 sauvegardée dans `build/previous-follow-8vbp8ooc/`.
+- [ ] Comparer à l’oreille 15 %, 42 % et 85 % sur l’arpégiateur puis en legato.
+
+## Ceramic Follow 1.4 — diction par note
+
+- [x] Avant développement, commit `6a60c93` et tag annoté `ceramic-follow-v1.3.0` poussés et vérifiés sur origin/main. Copie précédente du VST dans `build/previous-follow-r1xf8ort/`.
+- [x] Détection de hauteur monophonique inspirée de YIN, attaques indépendantes, relance en legato, inflexion relative, alternance d’articulation, évolution de tenue, occlusion et friction. Carte 2D, note, Hz et témoin ATTACK. Aucun nouveau paramètre ni bus.
+- [x] Release installée, pluginval niveau 7 réussi. `CeramicFollowCheck` : 55 Hz tenus, 110 Hz liés et quatre attaques à 220 Hz, six événements sur cinq fréquences de 22,05 à 192 kHz. Huit comparatifs locaux 1.3/1.4 `build/listening/diction/` sur rendus Serum 2 et Current ; sorties identiques par blocs de 128 et 511.
+- [ ] Comparer dans REAPER avec les deux exemples d’Arthur. Évaluer les erreurs de note sur accords, basses saturées, vibrato et le suivi de répétitions sans changement d’enveloppe. Les consonnes restent des ébauches acoustiques.
 
 ## Ceramic Follow 1.3 — macros et courbe
 

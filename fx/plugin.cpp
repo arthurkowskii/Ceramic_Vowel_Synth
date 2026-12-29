@@ -1,6 +1,9 @@
 #include <juce_audio_processors/juce_audio_processors.h>
 #include "mouth.h"
 #include "follower.h"
+#if CERAMIC_FM
+#include "modulator.h"
+#endif
 #if CERAMIC_FOLLOW
 #include "follow_editor.h"
 #else
@@ -16,13 +19,35 @@ class CeramicFX final : public juce::AudioProcessor
             juce::ParameterID(id, 1), name, juce::NormalisableRange<float>(0.f, 1.f), value);
     }
 
+    static constexpr auto rightId = "breath";
     State state{ *this, nullptr, "CeramicFX", State::ParameterLayout{
-        parameter("morph", "Morph", .48f), parameter("breath", "Breath", .12f) } };
+        parameter("morph", "Morph", .48f),
+        parameter(rightId, "Breath", .12f)
+#if CERAMIC_FM
+        , std::make_unique<juce::AudioParameterChoice>(juce::ParameterID("wave",1), "FM Wave",
+            juce::StringArray{"Sine","Triangle","Saw","Square","S&H"}, 0)
+        , std::make_unique<juce::AudioParameterChoice>(juce::ParameterID("target",1), "FM Target",
+            juce::StringArray{"Formants","Openness","Position"}, 0)
+        , std::make_unique<juce::AudioParameterFloat>(juce::ParameterID("rate",1), "FM Rate",
+            juce::NormalisableRange<float>(.1f, 20000.f,
+                [](float a,float b,float t){return a * std::pow(b/a,t);},
+                [](float a,float b,float v){return std::log(v/a)/std::log(b/a);}), 220.f)
+        , parameter("shape","FM Shape",0.f), parameter("depth","FM Amount",0.f)
+        , std::make_unique<juce::AudioParameterBool>(juce::ParameterID("bipolar",1),"Bipolar",true)
+#endif
+    } };
+#if CERAMIC_FM
+    Modulator oscillator;
+    std::atomic<float> *wave = state.getRawParameterValue("wave"), *target = state.getRawParameterValue("target"),
+        *rateHz = state.getRawParameterValue("rate"), *form = state.getRawParameterValue("shape"),
+        *depth = state.getRawParameterValue("depth"), *bipolar = state.getRawParameterValue("bipolar");
+#endif
     std::atomic<float>* morph = state.getRawParameterValue("morph");
-    std::atomic<float>* breath = state.getRawParameterValue("breath");
+    std::atomic<float>* rightControl = state.getRawParameterValue(rightId);
     std::atomic<float> activity{ 0.f };
 #if CERAMIC_FOLLOW
     FollowMonitor monitor;
+    Diction diction;
 #else
     std::atomic<float> jaw{ 0.f }, width{ 0.f };
 #endif
@@ -57,7 +82,13 @@ public:
         beat = 0.;
         bpm = 140.;
         mouth.prepare(rate);
+#if CERAMIC_FM
+        oscillator.prepare(rate);
+#endif
         follower.prepare(rate);
+#if CERAMIC_FOLLOW
+        diction.prepare(rate);
+#endif
         activity.store(0.f);
     }
     void releaseResources() override {}
@@ -82,21 +113,36 @@ public:
                 value = std::max(value, std::abs(audio.getSample(c, i)));
             return value;
         };
-        const float m = morph->load(), b = breath->load();
+        const float m = morph->load(), rightValue = rightControl->load();
+#if CERAMIC_FM
+        const int waveform = int(wave->load()), destination = int(target->load());
+        const float hz = rateHz->load(), shape = form->load(), amount = depth->load();
+        const bool bi = bipolar->load() > .5f;
+#endif
         const double step = CERAMIC_FOLLOW ? 0. : bpm / (60. * getSampleRate());
         for (int i = 0; i < main.getNumSamples(); ++i)
         {
-            if constexpr (CERAMIC_FOLLOW)
-                follower.push(main.getSample(0, i), main.getSample(main.getNumChannels() - 1, i));
-            mouth.advance(beat, m, b, CERAMIC_FOLLOW ? 0.f : peak(side, i), peak(main, i),
-                          CERAMIC_FOLLOW ? follower.jaw() : -1.f, follower.front());
+#if CERAMIC_FOLLOW
+            const float left = main.getSample(0, i), right = main.getSample(main.getNumChannels() - 1, i);
+            follower.push(left, right);
+            diction.push(left, right);
+            mouth.advance(0., m, rightValue, 0.f, peak(main, i), follower.jaw(), follower.front(), &diction);
+#if CERAMIC_FM
+            mouth.modulate(oscillator.next(waveform, hz, shape, amount, bi), destination);
+#endif
+#else
+            mouth.advance(beat, m, rightValue, peak(side, i), peak(main, i));
+#endif
             for (int c = 0; c < main.getNumChannels(); ++c)
                 main.setSample(c, i, mouth.process(c, main.getSample(c, i)));
             beat += step;
         }
         activity.store(CERAMIC_FOLLOW ? follower.jaw() : mouth.accent());
 #if CERAMIC_FOLLOW
-        monitor.publish(mouth.response());
+        auto frame = mouth.response();
+        frame.midi = diction.midi();
+        frame.attack = diction.flash();
+        monitor.publish(frame);
 #else
         jaw.store(mouth.jaw());
         width.store(mouth.tonguePosition());

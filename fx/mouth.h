@@ -1,4 +1,5 @@
 #pragma once
+#include "diction.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
@@ -46,18 +47,32 @@ class Mouth
         float coeff = std::tan(std::min(1.3f, radians * std::exp2(target)));
         g[k] = blend(g[k], coeff, smooth);
         scale[k] = 1.f / (1.f + g[k] * (g[k] + damping[k]));
+#if CERAMIC_FM
+        audioG[k] = g[k];
+        audioScale[k] = scale[k];
+#endif
     }
 
-    void follow(float opening, float brightness)
+    float vowel(int k, float spread, float open) const
+    {
+        const float closed = blend(logHz[U][k], logHz[I][k], spread);
+        const float mid = blend(logHz[O][k], logHz[E][k], spread);
+        const float wide = blend(logHz[A][k], logHz[Ae][k], spread);
+        return open < .5f ? blend(closed, mid, open * 2.f) : blend(mid, wide, open * 2.f - 1.f);
+    }
+
+    float gate{ 1.f }, friction{};
+    void follow(float opening, float brightness, const Diction* diction)
     {
         const float middle = 4.f * shape * (1.f - shape);
-        const float spread = .66f * shape + .34f * brightness;
-        const float open = opening * (.48f + .52f * middle)
+        float spread = .66f * shape + .34f * brightness;
+        float open = opening * (.48f + .52f * middle)
                          + .45f * middle * opening * (1.f - opening);
+        if (diction) diction->gesture(spread, open, shape, air, gate, friction);
         vowelX = spread;
         vowelY = open;
         const float shift = (shape - .5f) * .78f;
-        const float width = 1.32f - .72f * shape + .40f * air;
+        float width = 1.32f - .72f * shape + .40f * air;
         const float tilt = .72f * (shape - .5f) + .58f * air;
         drive = 1.12f + 2.45f * shape * shape;
         voiceFade = .70f + .29f * air;
@@ -65,14 +80,9 @@ class Mouth
         bassGain = .94f - .26f * air * air;
         for (int k = 0; k < 4; ++k)
         {
-            const float closed = blend(logHz[U][k], logHz[I][k], spread);
-            const float mid = blend(logHz[O][k], logHz[E][k], spread);
-            const float wide = blend(logHz[A][k], logHz[Ae][k], spread);
-            const float vowel = open < .5f ? blend(closed, mid, open * 2.f)
-                                           : blend(mid, wide, open * 2.f - 1.f);
             damping[k] = baseDamping[k] * width;
             colour[k] = 1.f + tilt * (.55f * k - .68f);
-            setFormant(k, vowel + shift);
+            setFormant(k, vowel(k, spread, open) + shift);
         }
     }
 
@@ -107,18 +117,42 @@ class Mouth
     }
 
 public:
+#if CERAMIC_FM
+    float audioG[4]{}, audioScale[4]{}, audioX{}, audioY{};
+    void modulate(float value, int destination)
+    {
+        audioX = std::clamp(vowelX - (destination == 2 ? value : 0.f), 0.f, 1.f);
+        audioY = std::clamp(vowelY + (destination == 1 ? value : 0.f), 0.f, 1.f);
+        for (int k = 0; k < 4; ++k)
+        {
+            float delta = destination == 0 ? value
+                        : vowel(k, audioX, audioY) - vowel(k, vowelX, vowelY);
+            audioG[k] = delta == 0.f ? g[k] : std::tan(std::min(1.3f, std::atan(g[k]) * std::exp2(delta)));
+            audioScale[k] = 1.f / (1.f + audioG[k] * (audioG[k] + damping[k]));
+        }
+    }
+#endif
     struct Response
     {
         float radians{}, x{}, y{}, drive{}, cascade{};
         float g[4]{}, damping[4]{}, level[4]{};
+        float midi{}, attack{};
     };
 
     Response response() const
     {
         Response frame{ radians, vowelX, vowelY, drive, .78f + .20f * shape };
+#if CERAMIC_FM
+        frame.x = audioX;
+        frame.y = audioY;
+#endif
         for (int k = 0; k < 4; ++k)
         {
+#if CERAMIC_FM
+            frame.g[k] = audioG[k];
+#else
             frame.g[k] = g[k];
+#endif
             frame.damping[k] = damping[k];
             frame.level[k] = weight[k] * colour[k];
         }
@@ -155,7 +189,7 @@ public:
     float tonguePosition() const { return front; }
 
     void advance(double beat, float morph, float breath, float key, float level,
-                 float opening = -1.f, float brightness = 0.f)
+                 float opening = -1.f, float brightness = 0.f, const Diction* diction = nullptr)
     {
         shape = blend(shape, morph, attack * .2f);
         air = blend(air, breath, attack * .2f);
@@ -166,13 +200,13 @@ public:
         outPower = blend(outPower, lastVoice * lastVoice, meterRate);
         lastVoice = 0.f;
         seed = 1664525u * seed + 1013904223u;
-        noise = (float(seed >> 8) / 8388608.f - 1.f) * envelope * air * (.35f + .65f * air);
+        noise = (float(seed >> 8) / 8388608.f - 1.f) * envelope * air * (.35f + .65f * air + friction);
         if (++counter == 8)
         {
             counter = 0;
             float target = std::sqrt((.56f * inPower + .000016f) / (outPower + .000001f));
             gain = blend(gain, std::clamp(target, .7f, 9.f), std::min(1.f, 8.f * meterRate));
-            if (opening >= 0.f) follow(opening, brightness);
+            if (opening >= 0.f) follow(opening, brightness, diction);
             else articulate(beat);
         }
     }
@@ -181,12 +215,17 @@ public:
     {
         auto& ch = channels[index];
         ch.sub.tick(input, low, 1.414214f, lowScale);
-        float x = std::tanh(input * drive) * (1.f - voiceFade * air) + noise * noiseGain * airGain;
+        float x = std::tanh(input * drive) * (1.f - voiceFade * air) * gate + noise * noiseGain * airGain;
         float voice = 0.f;
         for (int k = 0; k < 4; ++k)
         {
-            float first = ch.filters[k][0].tick(x, g[k], damping[k], scale[k]);
-            float second = ch.filters[k][1].tick(first, g[k], damping[k], scale[k]);
+#if CERAMIC_FM
+            float coeff = audioG[k], norm = audioScale[k];
+#else
+            float coeff = g[k], norm = scale[k];
+#endif
+            float first = ch.filters[k][0].tick(x, coeff, damping[k], norm);
+            float second = ch.filters[k][1].tick(first, coeff, damping[k], norm);
             voice += weight[k] * colour[k] * blend(first, second, .78f + .20f * shape);
         }
         lastVoice = std::max(lastVoice, std::abs(voice));

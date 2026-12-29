@@ -2,11 +2,17 @@
 
 ## Direction active depuis le 28 décembre 2026 : Ceramic FX
 
+Ceramic FM (Cfmv) est un essai séparé pour le deuxième œil. Arthur veut régler la source de modulation dans le VST3 puis transmettre ses réglages avec Copy settings avant de choisir le geste physique. Conserver Follow 1.4 pour comparaison.
+
+Retour à Ceramic Follow 1.4 le 29 décembre. Arthur préfère pour l’instant Morph et Breath aux trois essais de Decay (1.5–1.7). Garder la voix active en permanence et vérifier le DSP sur le VST3 installé.
+
+Depuis la 1.4, la tête doit donner l’impression de chercher à parler. Dans `fx/diction.h`, la hauteur monophonique relative oriente la voyelle. Attaques, répétitions et changements de note liés déclenchent un geste fini. Ne pas imposer de séquence temporelle. En cas de hauteur incertaine, conserver l’articulation de l’audio et éviter de présenter une note comme certaine.
+
 Visualiser les voyelles dans un espace 2D inspiré de Vowel Blender : antérieures à gauche, postérieures à droite, ouverture vers le bas. Le curseur et sa trace montrent les coordonnées du moteur en lecture seule.
 
-Interface de Ceramic Follow : Arthur veut un outil sobre et fonctionnel. Deux potentiomètres ronds identiques, Morph et Breath en pourcentage, indicateur INPUT discret. Chaque bouton est une macro expressive. Afficher en lecture seule le mélange de voyelles, la réponse des quatre formants, les fréquences, les Q et le drive. Aucun visage, œil illustré ni bouche animée dans ce VST. Les yeux restent les commandes de la sculpture physique.
+Interface de Ceramic Follow : Arthur veut un outil sobre et fonctionnel. Deux potentiomètres ronds identiques, Morph et Breath en pourcentage, indicateur INPUT discret. Afficher en lecture seule le mélange de voyelles, la réponse des quatre formants, les fréquences, les Q et le drive. Aucun visage, œil illustré ni bouche animée dans ce VST. Les yeux restent les commandes de la sculpture physique.
 
-Après écoute de la 1.0, Arthur veut retrouver la logique physique de la tête dans `Ceramic Follow` (1.3, Cfsc) : une entrée audio, une sortie, deux yeux. Aucun sidechain ni horloge. L’entrée principale commande directement la diction. INPUT affiche l’activité détectée. Préserver la 1.0 et le laboratoire. Cibles `CeramicFollow_VST3` et `CeramicFollowCheck`.
+Après écoute de la 1.0, Arthur veut retrouver la logique physique de la tête dans `Ceramic Follow` (1.4, Cfsc) : une entrée audio, une sortie, deux yeux. Aucun sidechain ni horloge. L’entrée principale commande directement la diction. INPUT affiche l’activité détectée. Préserver la 1.0 et le laboratoire. Cibles `CeramicFollow_VST3` et `CeramicFollowCheck`.
 
 La tête devient un effet audio autonome. « La tête a sa propre manière de parler. Le musicien lui fournit une matière sonore et influence son comportement. » Le mouvement vocal doit déjà être intéressant les mains libres. Arthur a passé un après-midi à explorer Serum → Vowel Blender. Priorité au workflow en VST3, sans contrainte de carte audio. La langue est suspendue. Deux yeux seulement : tester la différence perceptible de diction avec Morph et le caractère soufflé avec Breath. Tester le Model 15 puis l’Edge directement dans l’entrée principale.
 

@@ -1,6 +1,9 @@
 #pragma once
 #include <complex>
 #include <array>
+#if CERAMIC_FM
+#include "fm_panel.h"
+#endif
 
 class FollowMonitor
 {
@@ -68,7 +71,8 @@ class FollowEditor final : public juce::AudioProcessorEditor, private juce::Time
             g.drawText(getName(), 0, 128, getWidth(), 20, juce::Justification::centred);
             g.setColour(hot ? accent : muted);
             g.setFont(juce::FontOptions("Consolas", 15.f, juce::Font::plain));
-            g.drawText(juce::String(juce::roundToInt(value * 100.f)) + "%", 0, 151,
+            auto label = juce::String(juce::roundToInt(value * 100.f)) + "%";
+            g.drawText(label, 0, 151,
                        getWidth(), 19, juce::Justification::centred);
         }
     };
@@ -79,6 +83,9 @@ class FollowEditor final : public juce::AudioProcessorEditor, private juce::Time
     FollowMonitor& monitor;
     Mouth::Response frame;
     int meter{};
+#if CERAMIC_FM
+    std::unique_ptr<FMPanel> fm;
+#endif
     static constexpr int offset = 360;
     using Point = juce::Point<float>;
     std::array<Point, 15> trail{};
@@ -219,13 +226,14 @@ class FollowEditor final : public juce::AudioProcessorEditor, private juce::Time
     void timerCallback() override
     {
         monitor.read(frame);
+
         if (frame.radians > 0.f)
         {
             std::move_backward(trail.begin(), trail.end()-1, trail.end());
             trail[0] = vowelPoint(frame.x, frame.y);
             trailLength = std::min(int(trail.size()), trailLength+1);
         }
-        repaint(20, 91, 340, 386);
+        repaint(20, 52, 340, 425);
         repaint(offset+20, 45, 480, 261);
         const int next = juce::roundToInt(52.f * juce::jlimit(0.f, 1.f, input.load()));
         if (next != meter)
@@ -248,7 +256,14 @@ public:
         timerCallback();
         morph.setBounds(offset+62, 315, 152, 174);
         breath.setBounds(offset+306, 315, 152, 174);
+#if CERAMIC_FM
+        fm = std::make_unique<FMPanel>(state);
+        addAndMakeVisible(*fm);
+        fm->setBounds(0, 498, 880, 100);
+        setSize(880, 598);
+#else
         setSize(offset+520, 500);
+#endif
         startTimerHz(30);
     }
 
@@ -257,11 +272,23 @@ public:
         g.fillAll(juce::Colour(0xff1a1b1d));
         g.setColour(text);
         g.setFont(juce::FontOptions(16.f, juce::Font::bold));
-        g.drawText("Ceramic Follow", 21, 0, 190, 42, juce::Justification::centredLeft);
+        g.drawText(JucePlugin_Name, 21, 0, 190, 42, juce::Justification::centredLeft);
         drawVowels(g);
         g.setFont(juce::FontOptions(12.f, juce::Font::bold).withKerningFactor(.09f));
         g.setColour(text);
         g.drawText("VOWELS", 21, 52, 150, 27, juce::Justification::centredLeft);
+        g.setColour(muted);
+        g.drawText("ATTACK", 108, 52, 66, 27, juce::Justification::centredRight);
+        g.setColour(juce::Colour(0xff434548).interpolatedWith(accent, frame.attack));
+        g.fillEllipse(183.f, 61.f, 9.f, 9.f);
+        g.setColour(text);
+        g.setFont(juce::FontOptions("Consolas", 14.f, juce::Font::plain));
+        auto note = frame.midi > 0.f
+            ? juce::MidiMessage::getMidiNoteName(juce::roundToInt(frame.midi), true, true, 4)
+              + "   " + juce::String(440.f * std::exp2((frame.midi - 69.f) / 12.f), 1) + " Hz"
+            : juce::String("--");
+        g.drawText(note, 194, 52, 165, 27, juce::Justification::centredRight);
+        g.setFont(juce::FontOptions(12.f, juce::Font::bold).withKerningFactor(.09f));
         g.setOrigin(offset, 0);
         g.drawText("FORMANTS", 21, 52, 150, 27, juce::Justification::centredLeft);
         g.setColour(muted);

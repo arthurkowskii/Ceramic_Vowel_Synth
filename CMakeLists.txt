@@ -28,7 +28,9 @@ target_compile_definitions(${target}Check PRIVATE $<TARGET_PROPERTY:${target},CO
 endfunction()
 
 ceramic_effect(CeramicFX 1.0.0 ceramicfx1 Cfxb "Ceramic FX 1" 0)
-ceramic_effect(CeramicFollow 1.3.0 ceramicfollow Cfsc "Ceramic Follow" 1)
+ceramic_effect(CeramicFollow 1.4.0 ceramicfollow Cfsc "Ceramic Follow" 1)
+ceramic_effect(CeramicFM 1.0.0 ceramicfm Cfmv "Ceramic FM" 1)
+target_compile_definitions(CeramicFM PUBLIC CERAMIC_FM=1)
 
 juce_add_gui_app(Experimental
     VERSION 1.0.0
