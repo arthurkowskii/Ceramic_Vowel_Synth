@@ -32,8 +32,21 @@ class CeramicFX final : public juce::AudioProcessor
             juce::NormalisableRange<float>(.1f, 20000.f,
                 [](float a,float b,float t){return a * std::pow(b/a,t);},
                 [](float a,float b,float v){return std::log(v/a)/std::log(b/a);}), 220.f)
-        , parameter("shape","FM Shape",0.f), parameter("depth","FM Amount",0.f)
+        , parameter("shape","FM Shape",0.f)
+#if CERAMIC_MODES
+        , parameter("depth","FM Amount",.25f)
+#else
+        , parameter("depth","FM Amount",0.f)
+#endif
         , std::make_unique<juce::AudioParameterBool>(juce::ParameterID("bipolar",1),"Bipolar",true)
+#if CERAMIC_MODES
+        , std::make_unique<juce::AudioParameterChoice>(juce::ParameterID("eyeMode",1), "Right Eye",
+            juce::StringArray(Eye::names, Eye::Count), Eye::Breath)
+        , parameter("model","Model",.33f), parameter("snap","Snap",1.f)
+        , parameter("glide","Glide",.6f), parameter("focus","Focus",.5f)
+        , parameter("bite","Bite",.5f), parameter("throat","Throat",.5f)
+        , parameter("mirror","Mirror",1.f), parameter("breath2","Breath II",.55f)
+#endif
 #endif
     } };
 #if CERAMIC_FM
@@ -44,6 +57,10 @@ class CeramicFX final : public juce::AudioProcessor
 #endif
     std::atomic<float>* morph = state.getRawParameterValue("morph");
     std::atomic<float>* rightControl = state.getRawParameterValue(rightId);
+#if CERAMIC_MODES
+    std::atomic<float>* mode = state.getRawParameterValue("eyeMode");
+    std::atomic<float>* levels[Eye::Count]{};
+#endif
     std::atomic<float> activity{ 0.f };
 #if CERAMIC_FOLLOW
     FollowMonitor monitor;
@@ -61,7 +78,13 @@ public:
 #if !CERAMIC_FOLLOW
         .withInput("Articulation", juce::AudioChannelSet::stereo(), false)
 #endif
-        .withOutput("Output", juce::AudioChannelSet::stereo(), true)) {}
+        .withOutput("Output", juce::AudioChannelSet::stereo(), true))
+    {
+#if CERAMIC_MODES
+        for (int i = 0; i < Eye::Count; ++i)
+            levels[i] = state.getRawParameterValue(Eye::ids[i]);
+#endif
+    }
 
     bool isBusesLayoutSupported(const BusesLayout& layout) const override
     {
@@ -116,7 +139,14 @@ public:
         const float m = morph->load(), rightValue = rightControl->load();
 #if CERAMIC_FM
         const int waveform = int(wave->load()), destination = int(target->load());
-        const float hz = rateHz->load(), shape = form->load(), amount = depth->load();
+        const float hz = rateHz->load(), shape = form->load();
+#if CERAMIC_MODES
+        const int selected = int(mode->load());
+        const float level = levels[selected]->load();
+        const float amount = selected == Eye::FM ? level : 0.f;
+#else
+        const float amount = depth->load();
+#endif
         const bool bi = bipolar->load() > .5f;
 #endif
         const double step = CERAMIC_FOLLOW ? 0. : bpm / (60. * getSampleRate());
@@ -126,7 +156,13 @@ public:
             const float left = main.getSample(0, i), right = main.getSample(main.getNumChannels() - 1, i);
             follower.push(left, right);
             diction.push(left, right);
+#if CERAMIC_MODES
+            mouth.setEye(selected, level);
+            mouth.advance(0., m, selected == Eye::BreathII ? 0.f : rightValue, 0.f,
+                          peak(main, i), follower.jaw(), follower.front(), &diction);
+#else
             mouth.advance(0., m, rightValue, 0.f, peak(main, i), follower.jaw(), follower.front(), &diction);
+#endif
 #if CERAMIC_FM
             mouth.modulate(oscillator.next(waveform, hz, shape, amount, bi), destination);
 #endif

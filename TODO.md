@@ -2,11 +2,17 @@
 
 Mise à jour : 29 décembre 2026
 
-## Ceramic FM 1.0 — essai pour le deuxième œil
+## Ceramic Follow 1.9 — Breath II
 
-- [x] VST3 séparé installé. Oscillateur libre, cinq formes, trois destinations, réglage de forme, fréquence, polarité et profondeur. Export texte par Copy settings.
-- [x] CeramicFMCheck, CeramicFollowCheck et pluginval 5 réussis. Sur le VST3 installé à 48 kHz, extrait Serum 2 identique à Follow 1.4 à profondeur nulle ; 45 combinaisons à 3, 220 et 20 000 Hz testées par blocs de 128 et 511, rappel de fréquence et profondeur vérifié.
-- [ ] Écouter les trois destinations dans REAPER, vérifier le texte copié et choisir le paramètre de l’œil avec Arthur. Valeurs exactes de la vidéo inconnues.
+- [x] Sélecteur de la 1.8 rétabli, Breath II ajouté en dernier. Sauvegarde 1.8 : `build/previous-follow-lxa690sa/`. Ceramic Sine reste indépendant.
+- [x] CeramicFollowCheck : pulsation du souffle à 110 Hz avec hauteur reconnue et contrôle sans hauteur sur cinq fréquences. Pluginval 5 sur copie installée. `build/probe/breath_compare.py build/previous-follow-lxa690sa` : rappel des neuf modes et rendu identique sur extrait Serum, silence et blocs 128/511 vérifiés. Écart RMS Breath/Breath II ≤ 0,66 dB sur quatre rendus et cinq positions.
+- [ ] Comparer à l’oreille dans REAPER après redémarrage. Vérifier les automations normalisées du sélecteur passé de neuf à dix positions.
+
+## Ceramic Sine 0.1 — essai indépendant
+
+- [x] VST3 installé séparément. Speech 1970s : analyse LPC et jusqu’à trois sinus. Spectral : suivi de 16 partiels au maximum. Ceramic : gestes synthétiques selon hauteur, niveau et brillance. Hybrid ajoute la fondamentale détectée. Articulation 50 %, Harmonicity 0 % par défaut.
+- [x] Release, comparaison des fichiers installés et pluginval 5 réussis. `build/probe/sine.py installed` : contrôles actifs, blocs 128/511 identiques sur voyelle de test, retour au silence, changements rapides de 22,05 à 192 kHz. Speech : 530/1502/2602 Hz sur cibles 500/1500/2600. Essai mono sur voix naturelles S1/S9 de Rubin : sorties finies et non silencieuses. Huit rendus Serum 2 et Current dans `build/listening/sine/` hors Git.
+- [ ] Écouter l’intelligibilité sur voix parlée, la stabilité des partiels et la réponse aux basses et arpèges. Comparer Ceramic et Hybrid sur la même piste. Mesurer la réactivité en jeu ; analyse toutes les 10 ms, sans compensation de latence. Aucun enregistrement vocal embarqué.
 
 ## Retour à Ceramic Follow 1.4
 

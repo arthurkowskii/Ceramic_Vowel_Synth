@@ -5,6 +5,9 @@
 #ifndef CERAMIC_FM
 #define CERAMIC_FM 0
 #endif
+#ifndef CERAMIC_MODES
+#define CERAMIC_MODES 0
+#endif
 
 static bool checkRouting(int channels, int keyChannels)
 {
@@ -23,7 +26,7 @@ static bool checkRouting(int channels, int keyChannels)
     }
     else
         layout.getChannelSet(true, 1) = juce::AudioChannelSet::canonicalChannelSet(keyChannels);
-    if (!fx->setBusesLayout(layout) || fx->getParameters().size() != (CERAMIC_FM ? 8 : 2))
+    if (!fx->setBusesLayout(layout) || fx->getParameters().size() != (CERAMIC_MODES ? 17 : CERAMIC_FM ? 8 : 2))
         return false;
     fx->setRateAndBufferSizeDetails(48000., 256);
     fx->prepareToPlay(48000., 256);
@@ -198,6 +201,33 @@ static bool checkMacros(double rate)
     return true;
 }
 
+#if CERAMIC_MODES
+static bool checkAspiration(double rate)
+{
+    for (float note : { 0.f, 45.f })
+    {
+        Aspiration air;
+        double energy = 0., real = 0., imag = 0.;
+        uint32_t seed = 193431u;
+        for (int i = 0; i < int(rate); ++i)
+        {
+            double phase = i * 6.283185307 * 110. / rate;
+            if (i % 8 == 0) air.tune(float(3.141592653 / rate), note, .5f, .5f, .6f);
+            seed = 1664525u * seed + 1013904223u;
+            air.advance(float(seed >> 8) / 8388608.f - 1.f, .2f, 0.f, 0.f);
+            float y = air.excite(0, .2f * float(std::sin(phase)), 0.f, .6f, 1.f);
+            if (i < rate * .2) continue;
+            energy += y*y;
+            real += y*y * std::cos(phase);
+            imag += y*y * std::sin(phase);
+        }
+        const double pulse = std::hypot(real, imag) / energy;
+        if (!(note ? pulse > .25 : pulse < .1)) return false;
+    }
+    return true;
+}
+#endif
+
 static bool checkEditor(bool snapshot)
 {
     std::unique_ptr<juce::AudioProcessor> fx(createPluginFilter());
@@ -216,7 +246,7 @@ static bool checkEditor(bool snapshot)
         fx->processBlock(buffer, midi);
     }
     std::unique_ptr<juce::AudioProcessorEditor> editor(fx->createEditorAndMakeActive());
-    if (!editor || editor->getNumChildComponents() != (CERAMIC_FM ? 3 : 2))
+    if (!editor || editor->getNumChildComponents() != (CERAMIC_MODES ? 4 : CERAMIC_FM ? 3 : 2))
         return false;
     for (int i = 0; i < 2; ++i)
     {
@@ -227,6 +257,19 @@ static bool checkEditor(bool snapshot)
             return false;
         dial->setValue(.27 + i * .5, juce::sendNotificationSync);
     }
+#if CERAMIC_MODES
+    auto* selector = dynamic_cast<juce::ComboBox*>(editor->getChildComponent(3));
+    auto* right = dynamic_cast<juce::Slider*>(editor->getChildComponent(1));
+    if (!selector || selector->getNumItems() != Eye::Count || !right) return false;
+    for (int i = 1; i < Eye::Count; ++i)
+    {
+        selector->setSelectedItemIndex(i, juce::sendNotificationSync);
+        right->setValue(.55, juce::sendNotificationSync);
+        const int index = i == Eye::FM ? 6 : 7 + i;
+        if (std::abs(fx->getParameters()[index]->getValue() - .55f) > .001f
+            || editor->getChildComponent(2)->isVisible() != (i == Eye::FM)) return false;
+    }
+#endif
     auto image = editor->createComponentSnapshot(editor->getLocalBounds());
     fx->releaseResources();
     if (snapshot)
@@ -242,6 +285,10 @@ static bool checkEditor(bool snapshot)
 int main(int argc, char** argv)
 {
     juce::ScopedJuceInitialiser_GUI init;
+#if CERAMIC_MODES
+    for (double rate : { 22050., 44100., 48000., 96000., 192000. })
+        if (!checkAspiration(rate)) return 8;
+#endif
     if constexpr (CERAMIC_FOLLOW)
         for (double rate : { 22050., 44100., 48000., 96000., 192000. })
             if (!checkFollower(rate) || !checkMacros(rate) || !checkDiction(rate)) return 6;

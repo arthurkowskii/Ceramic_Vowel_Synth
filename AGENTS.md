@@ -1,8 +1,12 @@
 # Ceramic Vowel Synth
 
+## Essai parallèle du 29 décembre 2026 : Ceramic Sine 0.1
+
+Arthur veut une resynthèse exclusivement sinusoïdale, isolée du DSP de Follow. VST3 distinct `CeramicSine_VST3` (Csna), sources `sine/`. Référence : Andrew Huang et Undulae, 1:33–3:18, démonstrations de Philip Rubin. Sélecteur Speech 1970s, Spectral, Ceramic, Hybrid et deux yeux Articulation / Harmonicity. Garder Follow 1.4 indépendant. Validation artistique en attente.
+
 ## Direction active depuis le 28 décembre 2026 : Ceramic FX
 
-Ceramic FM (Cfmv) est un essai séparé pour le deuxième œil. Arthur veut régler la source de modulation dans le VST3 puis transmettre ses réglages avec Copy settings avant de choisir le geste physique. Conserver Follow 1.4 pour comparaison.
+Ceramic Follow 1.9 (Cfsc) : Morph à gauche, sélecteur RIGHT EYE à droite, valeur mémorisée par mode. Arthur préfère Breath mais entend une couche de bruit distincte. Garder Breath comme référence et essayer Breath II (`fx/aspiration.h`), souffle lié à la vibration de la source. Les neuf modes de la 1.8 restent disponibles. Aucun choix physique définitif.
 
 Retour à Ceramic Follow 1.4 le 29 décembre. Arthur préfère pour l’instant Morph et Breath aux trois essais de Decay (1.5–1.7). Garder la voix active en permanence et vérifier le DSP sur le VST3 installé.
 

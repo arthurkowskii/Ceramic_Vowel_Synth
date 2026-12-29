@@ -28,9 +28,25 @@ target_compile_definitions(${target}Check PRIVATE $<TARGET_PROPERTY:${target},CO
 endfunction()
 
 ceramic_effect(CeramicFX 1.0.0 ceramicfx1 Cfxb "Ceramic FX 1" 0)
-ceramic_effect(CeramicFollow 1.4.0 ceramicfollow Cfsc "Ceramic Follow" 1)
+ceramic_effect(CeramicFollow 1.9.0 ceramicfollow Cfsc "Ceramic Follow" 1)
+target_compile_definitions(CeramicFollow PUBLIC CERAMIC_FM=1 CERAMIC_MODES=1)
 ceramic_effect(CeramicFM 1.0.0 ceramicfm Cfmv "Ceramic FM" 1)
 target_compile_definitions(CeramicFM PUBLIC CERAMIC_FM=1)
+
+juce_add_plugin(CeramicSine
+    VERSION 0.1.0
+    COMPANY_NAME "Arthur Kowskii"
+    BUNDLE_ID "com.arthurkowskii.ceramicsine"
+    PLUGIN_MANUFACTURER_CODE Akow
+    PLUGIN_CODE Csna
+    PRODUCT_NAME "Ceramic Sine"
+    FORMATS VST3
+    IS_SYNTH FALSE
+    VST3_CATEGORIES Fx)
+target_sources(CeramicSine PRIVATE sine/plugin.cpp)
+target_compile_features(CeramicSine PRIVATE cxx_std_17)
+target_compile_definitions(CeramicSine PUBLIC JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_VST3_CAN_REPLACE_VST2=0)
+target_link_libraries(CeramicSine PRIVATE juce::juce_audio_processors juce::juce_dsp)
 
 juce_add_gui_app(Experimental
     VERSION 1.0.0

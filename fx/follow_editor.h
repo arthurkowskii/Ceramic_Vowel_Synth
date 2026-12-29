@@ -72,13 +72,26 @@ class FollowEditor final : public juce::AudioProcessorEditor, private juce::Time
             g.setColour(hot ? accent : muted);
             g.setFont(juce::FontOptions("Consolas", 15.f, juce::Font::plain));
             auto label = juce::String(juce::roundToInt(value * 100.f)) + "%";
+#if CERAMIC_MODES
+            if (getName() == "MODEL")
+            {
+                constexpr const char* models[] = { "Man", "Woman", "Child", "Alien" };
+                label = juce::String(models[juce::roundToInt(value * 3.f)]) + " " + label;
+            }
+#endif
             g.drawText(label, 0, 151,
                        getWidth(), 19, juce::Justification::centred);
         }
     };
 
     Dial morph{ "MORPH" }, breath{ "BREATH" };
-    juce::AudioProcessorValueTreeState::SliderAttachment morphLink, breathLink;
+    using State = juce::AudioProcessorValueTreeState;
+    State::SliderAttachment morphLink;
+    std::unique_ptr<State::SliderAttachment> rightLink;
+#if CERAMIC_MODES
+    juce::ComboBox selector;
+    std::unique_ptr<State::ComboBoxAttachment> selectorLink;
+#endif
     std::atomic<float>& input;
     FollowMonitor& monitor;
     Mouth::Response frame;
@@ -247,11 +260,14 @@ public:
     FollowEditor(juce::AudioProcessor& fx, juce::AudioProcessorValueTreeState& state,
                  std::atomic<float>& activity, FollowMonitor& source)
         : AudioProcessorEditor(fx), morphLink(state, "morph", morph),
-          breathLink(state, "breath", breath), input(activity), monitor(source)
+          input(activity), monitor(source)
     {
         setOpaque(true);
         addAndMakeVisible(morph);
         addAndMakeVisible(breath);
+#if !CERAMIC_MODES
+        rightLink = std::make_unique<State::SliderAttachment>(state, "breath", breath);
+#endif
         monitor.read(frame);
         timerCallback();
         morph.setBounds(offset+62, 315, 152, 174);
@@ -259,8 +275,32 @@ public:
 #if CERAMIC_FM
         fm = std::make_unique<FMPanel>(state);
         addAndMakeVisible(*fm);
+#if CERAMIC_MODES
+        morph.setTopLeftPosition(offset+62, 348);
+        breath.setTopLeftPosition(offset+306, 348);
+        fm->setBounds(0, 528, 880, 100);
+        selector.addItemList(state.getParameter("eyeMode")->getAllValueStrings(), 1);
+        selector.setBounds(offset+299, 320, 166, 28);
+        selector.setJustificationType(juce::Justification::centred);
+        selector.setColour(juce::ComboBox::backgroundColourId, juce::Colour(0xff292b2e));
+        selector.setColour(juce::ComboBox::arrowColourId, accent);
+        selector.setColour(juce::ComboBox::outlineColourId, juce::Colour(0xff55585c));
+        addAndMakeVisible(selector);
+        selectorLink = std::make_unique<State::ComboBoxAttachment>(state, "eyeMode", selector);
+        selector.onChange = [this, &state] {
+            const int mode = juce::jlimit(0, int(Eye::Count)-1, selector.getSelectedItemIndex());
+            rightLink.reset();
+            breath.setName(juce::String(Eye::names[mode]).toUpperCase());
+            rightLink = std::make_unique<State::SliderAttachment>(state, Eye::ids[mode], breath);
+            fm->setVisible(mode == Eye::FM);
+            setSize(880, mode == Eye::FM ? 628 : 528);
+            repaint();
+        };
+        selector.onChange();
+#else
         fm->setBounds(0, 498, 880, 100);
         setSize(880, 598);
+#endif
 #else
         setSize(offset+520, 500);
 #endif
@@ -273,6 +313,16 @@ public:
         g.setColour(text);
         g.setFont(juce::FontOptions(16.f, juce::Font::bold));
         g.drawText(JucePlugin_Name, 21, 0, 190, 42, juce::Justification::centredLeft);
+#if CERAMIC_MODES
+        g.setColour(accent);
+        g.setFont(juce::FontOptions(12.f, juce::Font::bold));
+        g.drawText("1.9", 148, 0, 42, 42, juce::Justification::centredLeft);
+        g.setColour(muted);
+        g.drawText("RIGHT EYE", 568, 320, 82, 28, juce::Justification::centredRight);
+        g.setFont(juce::FontOptions(13.f));
+        g.drawText(Eye::hints[std::max(0,selector.getSelectedItemIndex())],
+                   380, 0, 344, 42, juce::Justification::centredLeft);
+#endif
         drawVowels(g);
         g.setFont(juce::FontOptions(12.f, juce::Font::bold).withKerningFactor(.09f));
         g.setColour(text);

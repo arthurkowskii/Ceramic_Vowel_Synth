@@ -1,4 +1,8 @@
 #pragma once
+#if CERAMIC_MODES
+#include "eye_modes.h"
+#include "aspiration.h"
+#endif
 #include "diction.h"
 #include <algorithm>
 #include <cmath>
@@ -62,6 +66,20 @@ class Mouth
     }
 
     float gate{ 1.f }, friction{};
+#if CERAMIC_MODES
+    Aspiration aspiration;
+    float eye[Eye::Count]{}, glideX{}, glideY{}, modelMix{};
+    float modelShift(int k) const
+    {
+        constexpr float profiles[][4] = {
+            {-.2f,-.2f,-.18f,-.16f}, {.12f,.18f,.2f,.18f},
+            {.48f,.5f,.45f,.42f}, {-.65f,.14f,.78f,1.12f}
+        };
+        const float pos = eye[Eye::Model] * 3.f;
+        const int i = std::min(2, int(pos));
+        return blend(profiles[i][k], profiles[i+1][k], pos-i);
+    }
+#endif
     void follow(float opening, float brightness, const Diction* diction)
     {
         const float middle = 4.f * shape * (1.f - shape);
@@ -69,6 +87,20 @@ class Mouth
         float open = opening * (.48f + .52f * middle)
                          + .45f * middle * opening * (1.f - opening);
         if (diction) diction->gesture(spread, open, shape, air, gate, friction);
+#if CERAMIC_MODES
+        const float glide = eye[Eye::Glide];
+        const float lag = 1.f - std::exp(-8.f * radians / (3.14159265f * (.001f + .32f * glide * glide)));
+        glideX = blend(glideX, spread, lag);
+        glideY = blend(glideY, open, lag);
+        spread = blend(spread, glideX, std::min(1.f, glide * 6.f));
+        open = blend(open, glideY, std::min(1.f, glide * 6.f));
+        spread = blend(spread, std::round(spread), eye[Eye::Snap]);
+        open = blend(open, .5f * std::round(open * 2.f), eye[Eye::Snap]);
+        spread = blend(spread, 1.f - spread, eye[Eye::Mirror]);
+        open *= 1.f - .95f * eye[Eye::Throat];
+        if (eye[Eye::BreathII] > 0.f)
+            aspiration.tune(radians, diction ? diction->midi() : 0.f, open, spread, eye[Eye::BreathII]);
+#endif
         vowelX = spread;
         vowelY = open;
         const float shift = (shape - .5f) * .78f;
@@ -78,11 +110,20 @@ class Mouth
         voiceFade = .70f + .29f * air;
         airGain = (2.35f - 1.10f * air) * (1.f + .85f * opening * opening);
         bassGain = .94f - .26f * air * air;
+#if CERAMIC_MODES
+        width /= 1.f + 3.f * eye[Eye::Focus];
+        drive *= 1.f + 14.f * eye[Eye::Bite];
+#endif
         for (int k = 0; k < 4; ++k)
         {
             damping[k] = baseDamping[k] * width;
             colour[k] = 1.f + tilt * (.55f * k - .68f);
-            setFormant(k, vowel(k, spread, open) + shift);
+            float hzLog = vowel(k, spread, open) + shift;
+#if CERAMIC_MODES
+            hzLog += modelMix * modelShift(k) - .65f * eye[Eye::Throat];
+            colour[k] *= 1.f + (.75f * k - .55f) * eye[Eye::Bite];
+#endif
+            setFormant(k, hzLog);
         }
     }
 
@@ -117,6 +158,23 @@ class Mouth
     }
 
 public:
+#if CERAMIC_MODES
+    void setEye(int mode, float amount)
+    {
+        const float speed = attack * .25f;
+        const bool wasBreathing = eye[Eye::BreathII] > 0.f;
+        modelMix = blend(modelMix, float(mode == Eye::Model), speed);
+        if (modelMix < .0001f) modelMix = 0.f;
+        for (int i = Eye::Model; i < Eye::Count; ++i)
+        {
+            if (i == Eye::Model && mode != i) continue;
+            const float target = mode == i ? amount : 0.f;
+            eye[i] = blend(eye[i], target, speed);
+            if (std::abs(eye[i] - target) < .0001f) eye[i] = target;
+        }
+        if (wasBreathing && eye[Eye::BreathII] == 0.f) aspiration = {};
+    }
+#endif
 #if CERAMIC_FM
     float audioG[4]{}, audioScale[4]{}, audioX{}, audioY{};
     void modulate(float value, int destination)
@@ -201,6 +259,10 @@ public:
         lastVoice = 0.f;
         seed = 1664525u * seed + 1013904223u;
         noise = (float(seed >> 8) / 8388608.f - 1.f) * envelope * air * (.35f + .65f * air + friction);
+#if CERAMIC_MODES
+        if (eye[Eye::BreathII] > 0.f)
+            aspiration.advance(float(seed >> 8) / 8388608.f - 1.f, envelope, diction ? diction->flash() : 0.f, friction);
+#endif
         if (++counter == 8)
         {
             counter = 0;
@@ -216,6 +278,10 @@ public:
         auto& ch = channels[index];
         ch.sub.tick(input, low, 1.414214f, lowScale);
         float x = std::tanh(input * drive) * (1.f - voiceFade * air) * gate + noise * noiseGain * airGain;
+#if CERAMIC_MODES
+        if (eye[Eye::BreathII] > 0.f)
+            x = aspiration.excite(index, input, x, eye[Eye::BreathII], noiseGain);
+#endif
         float voice = 0.f;
         for (int k = 0; k < 4; ++k)
         {
